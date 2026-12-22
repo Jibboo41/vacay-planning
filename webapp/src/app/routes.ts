@@ -2,7 +2,7 @@ import {
   BookOpen,
   Calendar,
   CheckSquare,
-  CirclePlus,
+  Plus,
   CloudSun,
   Compass,
   CreditCard,
@@ -36,7 +36,7 @@ export const APP_ROUTES: readonly AppRoute[] = [
   { key: 'timeline', path: '/timeline', label: 'Timeline', description: 'Itinerary timeline', icon: Calendar, primary: true },
   { key: 'map', path: '/map', label: 'Map', description: 'Destinations map', icon: Compass, primary: true },
   { key: 'summary', path: '/summary', label: 'Summary', description: 'Trip summary outline', icon: BookOpen, primary: false },
-  { key: 'todo', path: '/todo', label: 'Todo', description: 'Trip to-do list', icon: CheckSquare, primary: true },
+  { key: 'todo', path: '/todo', label: 'To-do', description: 'Trip to-do list', icon: CheckSquare, primary: true },
   { key: 'costs', path: '/costs', label: 'Costs', description: 'Cost tracker', icon: DollarSign, primary: true },
   { key: 'weather', path: '/weather', label: 'Weather', description: 'Weather forecast', icon: CloudSun, primary: false },
   { key: 'notes', path: '/notes', label: 'Notes', description: 'Trip notes', icon: StickyNote, primary: false },
@@ -62,7 +62,7 @@ export const ADD_TIMELINE_ACTION: NavAction = {
   key: 'add',
   label: 'Add',
   description: 'Add to timeline',
-  icon: CirclePlus,
+  icon: Plus,
 };
 
 /** Places the "Add to timeline" action right after the Todo route. */

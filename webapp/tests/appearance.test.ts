@@ -17,7 +17,7 @@ describe('appearance', () => {
     applyAppearance('light');
     expect(documentElement.dataset.appearance).toBe('light');
     expect(documentElement.style.colorScheme).toBe('light');
-    expect(setAttribute).toHaveBeenCalledWith('content', '#f0f2f8');
+    expect(setAttribute).toHaveBeenCalledWith('content', '#f5f6f8');
     applyAppearance('dark');
     expect(documentElement.style.colorScheme).toBe('dark');
   });

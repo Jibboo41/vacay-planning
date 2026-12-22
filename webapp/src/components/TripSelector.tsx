@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTripStore } from '../store/useTripStore';
 import { Plus, Calendar, ChevronRight, LogOut, Copy, Pencil, Plane, Trash2 } from 'lucide-react';
+import { formatTripRange } from '../core/timelineDetails';
 import { auth } from '../core/firebase';
 import { useNavigate } from 'react-router-dom';
 
@@ -33,32 +34,6 @@ const TripSelector: React.FC = () => {
       await renameTrip(id, renameValue.trim());
     }
     setRenamingId(null);
-  };
-
-  const getTripDates = (items: any[]) => {
-    if (!items || items.length === 0) return 'No dates set';
-    
-    const parse = (d: string) => {
-      if (!d) return NaN;
-      if (d.includes('T')) return new Date(d).getTime();
-      return new Date(d.replace(/-/g, '/')).getTime();
-    };
-
-    const startDates = items.map(i => parse(i.startDate)).filter(t => !isNaN(t));
-    const endDates = items.map(i => {
-       const d = i.endDate ? i.endDate : i.startDate;
-       return parse(d);
-    }).filter(t => !isNaN(t));
-    
-    if (startDates.length === 0) return 'No dates set';
-    const min = new Date(Math.min(...startDates));
-    const max = new Date(Math.max(...endDates));
-    
-    const options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
-    const startStr = min.toLocaleDateString(undefined, options);
-    const endStr = max.toLocaleDateString(undefined, { ...options, year: 'numeric' });
-    
-    return `${startStr} - ${endStr}`;
   };
 
   const handleAddTrip = async (e: React.FormEvent) => {
@@ -117,6 +92,7 @@ const TripSelector: React.FC = () => {
           <h1 className="page-title">My Trips</h1>
           <p className="page-subtitle">{trips.length} trip{trips.length !== 1 ? 's' : ''}</p>
         </div>
+        <button className="btn btn--primary" onClick={() => setIsAdding(true)}><Plus size={18} />New trip</button>
         <button onClick={handleLogout} className="icon-btn icon-btn--lg icon-btn--round" aria-label="Logout" title="Sign out">
           <LogOut size={18} />
         </button>
@@ -127,7 +103,7 @@ const TripSelector: React.FC = () => {
         {trips.length === 0 ? (
           <div className="empty-state">
             <div className="empty-state__icon"><Plane size={26} /></div>
-            <p className="empty-state__text">No trips yet. Plan your first adventure!</p>
+            <p className="empty-state__text">Select New trip to start planning.</p>
           </div>
         ) : (
           trips.map(trip => (
@@ -150,14 +126,18 @@ const TripSelector: React.FC = () => {
                   </div>
                 ) : (
                   <>
-                    <h3>{trip.title}</h3>
+                    <h3><button className="trip-link" onClick={event => { event.stopPropagation(); handleSelectTrip(trip.id); }}>{trip.title}</button></h3>
                     <div className="trip-meta">
-                      <span><Calendar size={14} /> {getTripDates(trip.items)}</span>
+                      <span><Calendar size={14} /> {formatTripRange(trip.items ?? [], trip.dayDescriptions ?? {}) || 'No dates set'}</span>
                     </div>
                   </>
                 )}
               </div>
               <div className="trip-actions">
+                {renamingId === trip.id && <>
+                  <button className="btn btn--sm" onClick={event => { event.stopPropagation(); setRenamingId(null); }}>Cancel</button>
+                  <button className="btn btn--sm btn--primary" onClick={event => handleSaveRename(event, trip.id)}>Save</button>
+                </>}
                 {!renamingId && (
                   <>
                     <button 
@@ -192,13 +172,7 @@ const TripSelector: React.FC = () => {
           ))
         )}
 
-        <button
-          onClick={() => setIsAdding(true)}
-          className="btn btn--tonal btn--lg btn--block add-trip-btn-large"
-        >
-          <Plus size={20} />
-          <span>Plan New Trip</span>
-        </button>
+
         </div>
       </main>
 

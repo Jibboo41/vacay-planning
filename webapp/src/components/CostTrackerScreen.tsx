@@ -1,6 +1,7 @@
 import { useState, useMemo, type CSSProperties } from 'react';
 import { Plus, Wallet, ShoppingBag, Utensils, Plane, TrainFront, Car, Menu, Bed, Activity, ChevronRight, Fuel, ChevronDown, ChevronUp } from 'lucide-react';
 import { useTripStore } from '../store/useTripStore';
+import { formatTimelineDayLabel } from '../core/timelineDetails';
 import type { Expense } from '../core/models';
 import { EXPENSE_CATEGORIES, itineraryExpenseCategory, normalizeExpenseCategory } from '../core/expenseCategories';
 
@@ -104,7 +105,7 @@ export default function CostTrackerScreen() {
             <Menu size={24} />
           </button>
           <div className="screen-header__titles">
-            <h1 className="page-title">Trip Financials</h1>
+            <h1 className="page-title">Trip costs</h1>
           </div>
         </div>
 
@@ -243,7 +244,7 @@ export default function CostTrackerScreen() {
                     {exp.title}
                   </h4>
                   <p className="expense-row__meta">
-                    {exp.date || 'No date'} · {exp.category}
+                    {exp.date ? formatTimelineDayLabel(exp.date) : 'No date'} · {exp.category}
                   </p>
                 </div>
 

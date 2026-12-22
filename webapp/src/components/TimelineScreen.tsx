@@ -1,40 +1,22 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { Menu, Map, RefreshCw } from 'lucide-react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { Map, RefreshCw, CalendarPlus, ArrowUp, ArrowDown } from 'lucide-react';
 import { useTripStore } from '../store/useTripStore';
 import TimelineItem from './TimelineItem';
-import NoteCard from './NoteCard';
+import TimelineSearch from './TimelineSearch';
 import DayDescription from './DayDescription';
-import { formatTimelineDayLabel, timelineDates } from '../core/timelineDetails';
+import { formatTimelineDayLabel, groupTimeline, timelineDayKey as getDayKey, hasCoordinates, timelineEntryId, type DayGroup, type TimelineEntry } from '../core/timelineDetails';
 import type { ItineraryItem } from '../core/models';
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
-interface DayGroup {
-  dateKey: string;
-  label: string;
-  items: ItineraryItem[];
-}
-
-function getDayKey(dateString: string) {
-  if (!dateString) return '';
-  // Force local interpretation by replacing dashes with slashes if no time present
-  const clean = dateString.includes('T') ? dateString : dateString.replace(/-/g, '/');
-  const d = new Date(clean);
-  if (isNaN(d.getTime())) return dateString.split('T')[0];
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-function getDayLabel(dateString: string) {
-  return formatTimelineDayLabel(getDayKey(dateString));
+function scrollBehavior() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
 }
 
 // ─── Draggable Card Wrapper ───────────────────────────────────────────────────
 
 interface DraggableCardProps {
-  item: ItineraryItem;
+  item: TimelineEntry;
+  expanded: boolean;
+  onToggle: () => void;
   isDragging: boolean;
   isDropTarget: boolean;
   onPress: () => void;
@@ -51,9 +33,9 @@ interface DraggableCardProps {
 function DraggableCard({
   item, isDragging, isDropTarget, onPress,
   onDragStart, onDragEnter, onDragEnd, onDrop,
-  onGripTouchStart, isCheckout, groupPosition
-}: DraggableCardProps & { isCheckout?: boolean }) {
-  const dragId = item.id + (isCheckout ? (item.type === 'rental-car' ? '-return' : '-checkout') : '');
+  onGripTouchStart, expanded, onToggle, groupPosition
+}: DraggableCardProps) {
+  const dragId = timelineEntryId(item);
   const gripHandler = (e: React.TouchEvent) => {
     e.preventDefault();
     onGripTouchStart(dragId);
@@ -62,6 +44,7 @@ function DraggableCard({
   return (
     <div
       data-drag-id={dragId}
+      tabIndex={-1}
       draggable={true}
       onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; onDragStart(dragId); }}
       onDragEnter={e => { e.preventDefault(); onDragEnter(dragId); }}
@@ -80,17 +63,15 @@ function DraggableCard({
         </div>
       )}
 
-      {item.type === 'note' ? (
-        <NoteCard item={item} onPress={onPress} onGripTouchStart={gripHandler} />
-      ) : (
-        <TimelineItem 
-          item={item} 
-          onPress={onPress} 
-          onGripTouchStart={gripHandler} 
-          isCheckout={isCheckout} 
-          groupPosition={groupPosition}
-        />
-      )}
+      <TimelineItem
+        item={item}
+        onPress={onPress}
+        onGripTouchStart={gripHandler}
+        isCheckout={item._isCheckout}
+        groupPosition={groupPosition}
+        isExpanded={expanded}
+        onToggle={onToggle}
+      />
     </div>
   );
 }
@@ -103,11 +84,11 @@ interface TimelineScreenProps {
 }
 
 export default function TimelineScreen({ title }: TimelineScreenProps = {}) {
-  const { items, dayDescriptions, currentTripId, trips, weather, reorderItems, setSidebarOpen, setEditingItem, activeFilters, isWeatherRefreshing } = useTripStore();
+  const { items, dayDescriptions, currentTripId, trips, weather, reorderItems, openAddMenu, setEditingItem, activeDayKey, setActiveDayKey, showAllFilters, activeFilters, isWeatherRefreshing } = useTripStore();
   const currentTrip = trips.find(t => t.id === currentTripId);
 
-  const [activeDayKey, setActiveDayKey] = useState<string>('');
-  const isScrollingToDay = useRef(false);
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const scrollLock = useRef<number | undefined>(undefined);
 
   // Shared drag state (used by both HTML5 and touch paths)
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -122,70 +103,30 @@ export default function TimelineScreen({ title }: TimelineScreenProps = {}) {
     dropTargetId: string | null;
     ghost: HTMLElement | null;
     onMove: ((e: TouchEvent) => void) | null;
-    onEnd: (() => void) | null;
+    onEnd: ((event: TouchEvent) => void) | null;
   }>({ draggingId: null, dropTargetId: null, ghost: null, onMove: null, onEnd: null });
 
-  // ── Flatten, filter & sort items ───────────────────────────────────────────
-  const filtered = items.filter(i => activeFilters.includes(i.type));
-
-  const flattened: (ItineraryItem & { _isCheckout?: boolean, _renderDate: string })[] = [];
-  filtered.forEach(item => {
-    flattened.push({ ...item, _renderDate: item.startDate });
-    const isMultiDay = item.endDate && getDayKey(item.startDate) !== getDayKey(item.endDate);
-    if ((item.type === 'hotel' || item.type === 'rental-car') && isMultiDay) {
-      flattened.push({ ...item, _isCheckout: true, _renderDate: item.endDate! });
-    }
-  });
-
-  flattened.sort((a, b) => {
-    const dayA = getDayKey(a._renderDate), dayB = getDayKey(b._renderDate);
-    if (dayA !== dayB) return dayA.localeCompare(dayB);
-    
-    // Independent sort orders: checkouts use endSortOrder
-    const aOrder = a._isCheckout ? (a.endSortOrder ?? a.sortOrder ?? 0) : (a.sortOrder ?? 0);
-    const bOrder = b._isCheckout ? (b.endSortOrder ?? b.sortOrder ?? 0) : (b.sortOrder ?? 0);
-    
-    if (aOrder !== bOrder) return aOrder - bOrder;
-    return a._renderDate.localeCompare(b._renderDate);
-  });
-
-  const dates = timelineDates(items.flatMap(item => [getDayKey(item.startDate), ...(item.endDate ? [getDayKey(item.endDate)] : [])]), dayDescriptions);
-  const dayGroups: DayGroup[] = dates.map(dateKey => ({ dateKey, label: getDayLabel(dateKey), items: [] }));
-  const dayMap: Record<string, DayGroup> = Object.fromEntries(dayGroups.map(group => [group.dateKey, group]));
-
-  flattened.forEach(item => {
-    const key = getDayKey(item._renderDate);
-    if (!dayMap[key]) {
-      dayMap[key] = { dateKey: key, label: getDayLabel(item._renderDate), items: [] };
-      dayGroups.push(dayMap[key]);
-    }
-    dayMap[key].items.push(item);
-  });
+  const dayGroups = useMemo(() => groupTimeline(items, dayDescriptions, activeFilters), [items, dayDescriptions, activeFilters]);
+  const hiddenCount = items.filter(item => !activeFilters.includes(item.type)).length;
 
   const getScrollContainer = () => {
     return document.querySelector('.split-left') || window;
   };
 
-  const handleOpenMap = (group: DayGroup) => {
+  const dayMapUrl = (group: DayGroup) => {
     // 1. Gather all items for this day that have valid lat/lng and are NOT flights.
-    const drivingItems = group.items.filter(item => 
-      item.type !== 'flight' && 
-      item.type !== 'note' && 
-      item.location && 
-      item.location.latitude && 
-      item.location.longitude
-    );
+    const drivingItems = group.items.filter(item => item.type !== 'flight' && item.type !== 'note' && hasCoordinates(item));
 
     // 2. Identify active stay for Hotel-Origin routing
     const activeStay = items.find(item => {
       if (item.type !== 'hotel' && item.type !== 'rental-car') return false;
-      if (!item.location.latitude) return false;
+      if (!hasCoordinates(item) || !activeFilters.includes(item.type)) return false;
       const startK = getDayKey(item.startDate);
       const endK = item.endDate ? getDayKey(item.endDate) : startK;
       return group.dateKey >= startK && group.dateKey <= endK;
     });
 
-    let stops = [...drivingItems];
+    let stops: ItineraryItem[] = [...drivingItems];
     if (activeStay) {
       const startK = getDayKey(activeStay.startDate);
       const endK = activeStay.endDate ? getDayKey(activeStay.endDate) : startK;
@@ -217,8 +158,7 @@ export default function TimelineScreen({ title }: TimelineScreenProps = {}) {
     if (uniqueDrivingItems.length === 1) {
       const point = uniqueDrivingItems[0];
       const url = `https://www.google.com/maps/search/?api=1&query=${point.location.latitude},${point.location.longitude}`;
-      window.open(url, '_blank');
-      return;
+      return url;
     }
 
     const origin = uniqueDrivingItems[0];
@@ -232,77 +172,62 @@ export default function TimelineScreen({ title }: TimelineScreenProps = {}) {
       url += `&waypoints=${waypointsStr}`;
     }
 
-    window.open(url, '_blank');
+    return url;
   };
 
-  // ── Intersection Observer (Scroll Spy) ─────────────────────────────────────
+  // Measure against the actual sticky header, including the phone's safe area.
   useEffect(() => {
     const container = getScrollContainer();
-    const options = {
-      root: container === window ? null : (container as Element),
-      rootMargin: '-120px 0px -80% 0px', // Adjusted for double-height header
-      threshold: [0, 1]
-    };
-
-    const observer = new IntersectionObserver((entries) => {
-      if (isScrollingToDay.current) return;
-
-      // Find the first intersecting entry that is within our top margin
-      const visible = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-      
-      if (visible.length > 0) {
-        const key = visible[0].target.getAttribute('data-day-key');
-        if (key && key !== activeDayKey) {
-          setActiveDayKey(key);
-          const pill = pillRefs.current[key];
-          const bar = pillBarRef.current;
-          if (pill && bar) {
-            bar.scrollTo({ 
-              left: pill.offsetLeft - bar.offsetWidth / 2 + pill.offsetWidth / 2, 
-              behavior: 'smooth' 
-            });
-          }
-        }
+    let frame = 0;
+    function updateDay() {
+      frame = 0;
+      if (scrollLock.current || !headerRef.current) return;
+      const top = headerRef.current.getBoundingClientRect().bottom + 24;
+      let key = dayGroups[0]?.dateKey ?? '';
+      for (const group of dayGroups) {
+        const heading = dayRefs.current[group.dateKey];
+        if (heading && heading.getBoundingClientRect().top > top) break;
+        key = group.dateKey;
       }
-    }, options);
-
-    Object.values(dayRefs.current).forEach(el => {
-      if (el) observer.observe(el);
-    });
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [dayGroups, activeDayKey]);
-
-  const scrollToDay = (key: string) => {
-    const el = dayRefs.current[key];
-    if (el) {
-      isScrollingToDay.current = true;
-      setActiveDayKey(key);
-      
-      const container = getScrollContainer();
-      const fullHeaderHeight = headerRef.current?.offsetHeight ?? 140;
-      
-      // Calculate target scroll position - adjusted for 'above the title' cushion
-      let targetTop = 0;
-      const cushion = 16; // Tighter space above the title (user request)
-      const offset = fullHeaderHeight + cushion;
-
-      if (container === window) {
-        targetTop = el.getBoundingClientRect().top + window.scrollY - offset;
-        window.scrollTo({ top: targetTop, behavior: 'smooth' });
-      } else {
-        const cEl = container as HTMLElement;
-        targetTop = el.offsetTop - offset;
-        cEl.scrollTo({ top: targetTop, behavior: 'smooth' });
-      }
-
-      // Briefly disable observer
-      setTimeout(() => {
-        isScrollingToDay.current = false;
-      }, 1000);
+      if (key !== useTripStore.getState().activeDayKey) setActiveDayKey(key);
     }
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(updateDay); };
+    // A save may replace every item. Keep an explicitly selected short final day in view.
+    if (!dayGroups.some(group => group.dateKey === useTripStore.getState().activeDayKey)) schedule();
+    container.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      container.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+    };
+  }, [dayGroups, setActiveDayKey]);
+
+  useEffect(() => () => window.clearTimeout(scrollLock.current), []);
+
+  useEffect(() => {
+    const pill = pillRefs.current[activeDayKey];
+    const bar = pillBarRef.current;
+    if (!bar || !pill) return;
+    const left = pill.offsetLeft - (bar.clientWidth - pill.offsetWidth) / 2;
+    bar.scrollTo({ left, behavior: scrollBehavior() });
+  }, [activeDayKey]);
+
+  const scrollToDay = (key: string, entryId?: string) => {
+    const heading = dayRefs.current[key];
+    if (!heading) return;
+    if (entryId) setExpanded(prev => new Set(prev).add(entryId));
+    setActiveDayKey(key);
+    window.clearTimeout(scrollLock.current);
+    scrollLock.current = window.setTimeout(() => { scrollLock.current = undefined; }, 800);
+    requestAnimationFrame(() => {
+      const card = entryId && heading.parentElement?.querySelector<HTMLElement>(`[data-drag-id="${CSS.escape(entryId)}"]`);
+      const target = card || heading;
+      if (!headerRef.current) return;
+      const top = target.getBoundingClientRect().top - headerRef.current.getBoundingClientRect().bottom;
+      getScrollContainer().scrollBy({ top: top - (card ? 12 : 0), behavior: scrollBehavior() });
+      target.focus({ preventScroll: true });
+    });
   };
 
   // ── HTML5 drag handlers (desktop) ─────────────────────────────────────────
@@ -333,7 +258,7 @@ export default function TimelineScreen({ title }: TimelineScreenProps = {}) {
   // ── Touch drag (iOS Safari) ───────────────────────────────────────────────
   const startTouchDrag = useCallback((id: string) => {
     const ts = touchRef.current;
-    const cardEl = document.querySelector(`[data-drag-id="${id}"]`) as HTMLElement | null;
+    const cardEl = document.querySelector(`[data-drag-id="${CSS.escape(id)}"]`) as HTMLElement | null;
     if (!cardEl) return;
     const rect = cardEl.getBoundingClientRect();
 
@@ -358,7 +283,6 @@ export default function TimelineScreen({ title }: TimelineScreenProps = {}) {
         ts.ghost.style.left = `${t.clientX - rect.width / 2}px`;
         ts.ghost.style.top = `${t.clientY - offsetY}px`;
       }
-      ts.ghost!.style.visibility = 'hidden';
       const elUnder = document.elementFromPoint(t.clientX, t.clientY);
       const cardUnder = elUnder?.closest('[data-drag-id]');
       const newTarget = cardUnder?.getAttribute('data-drag-id') ?? null;
@@ -381,11 +305,14 @@ export default function TimelineScreen({ title }: TimelineScreenProps = {}) {
       }
     };
 
-    ts.onEnd = () => {
+    ts.onEnd = (event: TouchEvent) => {
       ts.ghost?.remove();
       ts.ghost = null;
       if (ts.onMove) document.removeEventListener('touchmove', ts.onMove);
-      if (ts.onEnd)  document.removeEventListener('touchend', ts.onEnd);
+      if (ts.onEnd) {
+        document.removeEventListener('touchend', ts.onEnd);
+        document.removeEventListener('touchcancel', ts.onEnd);
+      }
       
       const fromId = ts.draggingId;
       const toId   = ts.dropTargetId;
@@ -397,8 +324,7 @@ export default function TimelineScreen({ title }: TimelineScreenProps = {}) {
       setDropTargetId(null);
 
       // Execute drop if we have source and target
-      if (fromId && toId && fromId !== toId) {
-        console.log(`[DND] Executing drop from ${fromId} to ${toId}`);
+      if (event.type === 'touchend' && fromId && toId && fromId !== toId) {
         if (toId.startsWith('end-of-')) {
           reorderItems(fromId, null, toId.replace('end-of-', ''), true);
         } else if (toId.startsWith('start-of-')) {
@@ -415,14 +341,18 @@ export default function TimelineScreen({ title }: TimelineScreenProps = {}) {
       }
     };
     document.addEventListener('touchmove', ts.onMove, { passive: false });
-    document.addEventListener('touchend',  ts.onEnd);
+    document.addEventListener('touchend', ts.onEnd);
+    document.addEventListener('touchcancel', ts.onEnd);
   }, [items, reorderItems]);
 
   useEffect(() => () => {
     const ts = touchRef.current;
     ts.ghost?.remove();
     if (ts.onMove) document.removeEventListener('touchmove', ts.onMove);
-    if (ts.onEnd)  document.removeEventListener('touchend',  ts.onEnd);
+    if (ts.onEnd) {
+      document.removeEventListener('touchend', ts.onEnd);
+      document.removeEventListener('touchcancel', ts.onEnd);
+    }
   }, []);
 
   // ── Modals ─────────────────────────────────────────────────────────────────
@@ -433,18 +363,12 @@ export default function TimelineScreen({ title }: TimelineScreenProps = {}) {
 
   return (
     <>
-      <header ref={headerRef} className="screen-header screen-header--stacked">
+      <header ref={headerRef} className="screen-header screen-header--stacked timeline-header">
         <div className="screen-header__row">
-          <button 
-            className="header-icon-btn legacy-menu-button"
-            onClick={() => setSidebarOpen(true)}
-            aria-label="Open sidebar"
-          >
-            <Menu size={24} />
-          </button>
           <h1 className="page-title screen-header__titles">
             {title || currentTrip?.title || 'Itinerary'}
           </h1>
+          {dayGroups.length > 0 && <TimelineSearch key={currentTripId} groups={dayGroups} descriptions={dayDescriptions} onSelect={scrollToDay} />}
         </div>
 
         <div className="day-timeline-strip">
@@ -454,9 +378,11 @@ export default function TimelineScreen({ title }: TimelineScreenProps = {}) {
                 key={group.dateKey}
                 ref={el => { pillRefs.current[group.dateKey] = el; }}
                 className={`day-pill ${activeDayKey === group.dateKey ? 'day-pill--active' : ''}`}
+                aria-label={group.label}
+                aria-current={activeDayKey === group.dateKey ? 'date' : undefined}
                 onClick={() => scrollToDay(group.dateKey)}
               >
-                {group.label}
+                {formatTimelineDayLabel(group.dateKey, true)}
               </button>
             ))}
           </div>
@@ -464,7 +390,18 @@ export default function TimelineScreen({ title }: TimelineScreenProps = {}) {
       </header>
 
       <main className="timeline-main">
+        {hiddenCount > 0 && <div className="timeline-filter-notice">
+          {hiddenCount} {hiddenCount === 1 ? 'item hidden' : 'items hidden'} by filters
+          <button className="btn btn--ghost btn--sm" onClick={showAllFilters}>Show all</button>
+        </div>}
+        {!dayGroups.length && <div className="empty-state">
+          <CalendarPlus size={30} />
+          <h2 className="empty-state__title">Start your itinerary</h2>
+          <p className="empty-state__text">Paste a booking or add your first stop.</p>
+          <button className="btn btn--primary" onClick={() => openAddMenu()}>Add to timeline</button>
+        </div>}
         {dayGroups.map((group) => {
+          const mapUrl = dayMapUrl(group);
           const dayWeather = weather?.forecast.filter(f => f.date === group.dateKey);
           let high: number | null = null;
           let low: number | null = null;
@@ -475,26 +412,21 @@ export default function TimelineScreen({ title }: TimelineScreenProps = {}) {
           }
 
           return (
-              <div key={`${currentTripId}-${group.dateKey}`}>
-                <div className="day-section-header" data-day-key={group.dateKey} ref={el => { dayRefs.current[group.dateKey] = el; }}>
-                  <div className="day-section-header__start">
-                    <span className="day-section-label">{group.label}</span>
-                    <button
-                      onClick={() => handleOpenMap(group)}
-                      className="btn btn--tonal btn--sm"
-                      title="Open Directions in Google Maps"
-                    >
-                      <Map size={14} />
-                      Map Day
-                    </button>
-                  </div>
+              <div className="day-section-content" key={`${currentTripId}-${group.dateKey}`}>
+                <div tabIndex={-1} className="day-section-header" data-day-key={group.dateKey} ref={el => { dayRefs.current[group.dateKey] = el; }}>
+                  <h2 className="day-section-label">{group.label}</h2>
+                  {mapUrl && <a className="day-map-link" href={mapUrl} target="_blank" rel="noopener noreferrer"
+                    aria-label={`Open ${group.label} in Google Maps`} title="Open in Google Maps">
+                    <Map size={16} /><span>Map day</span>
+                  </a>}
                   {isWeatherRefreshing ? (
                     <div className="spinning" style={{ display: 'flex', alignItems: 'center', opacity: 0.6 }}>
                       <RefreshCw size={14} color="var(--sys-blue)" />
                     </div>
                   ) : (high !== null && low !== null && (
                     <span className="day-section-temps">
-                      <span className="temp-high">H: {high}°</span> <span className="temp-low">L: {low}°</span>
+                      <span className="temp-high"><ArrowUp aria-label="High" size={13} />{Math.round(high)}°</span>
+                      <span className="temp-low"><ArrowDown aria-label="Low" size={13} />{Math.round(low)}°</span>
                     </span>
                   ))}
                 </div>
@@ -507,7 +439,7 @@ export default function TimelineScreen({ title }: TimelineScreenProps = {}) {
                   onDragEnter={() => handleDragEnter(`start-of-${group.dateKey}`)}
                   onDragOver={e => e.preventDefault()}
                   onDrop={() => handleDrop(`start-of-${group.dateKey}`)}
-                  style={{ height: '24px', marginBottom: '-16px', marginTop: '-4px', position: 'relative', zIndex: 5 }}
+                  style={{ pointerEvents: draggingId ? 'auto' : 'none' }}
                 >
                   {dropTargetId === `start-of-${group.dateKey}` && (
                     <div className="drop-line-container" style={{ top: '8px' }}>
@@ -517,7 +449,7 @@ export default function TimelineScreen({ title }: TimelineScreenProps = {}) {
                 </div>
 
               {group.items.map((item, idx) => {
-                const dragId = item.id + ((item as any)._isCheckout ? '-checkout' : '');
+                const dragId = timelineEntryId(item);
                 const prev = group.items[idx - 1];
                 const next = group.items[idx + 1];
                 const hasGroup = !!item.groupId;
@@ -542,7 +474,13 @@ export default function TimelineScreen({ title }: TimelineScreenProps = {}) {
                     onDragEnd={handleDragEnd}
                     onDrop={handleDrop}
                     onGripTouchStart={startTouchDrag}
-                    isCheckout={(item as any)._isCheckout}
+                    expanded={expanded.has(dragId)}
+                    onToggle={() => setExpanded(prev => {
+                      const next = new Set(prev);
+                      if (next.has(dragId)) next.delete(dragId);
+                      else next.add(dragId);
+                      return next;
+                    })}
                     groupPosition={groupPosition}
                   />
                 );

@@ -14,22 +14,6 @@ export default function SideRail() {
 
   return (
     <nav className="desktop-side-rail" aria-label="Primary">
-      <button
-        type="button"
-        data-settings-trigger
-        className={`desktop-side-rail__item ${isSidebarOpen ? 'desktop-side-rail__item--active' : ''}`}
-        aria-label="Open settings"
-        aria-haspopup="dialog"
-        aria-expanded={isSidebarOpen}
-        title="Settings"
-        onClick={() => setSidebarOpen(true)}
-      >
-        <Settings size={22} aria-hidden="true" />
-        <span>Settings</span>
-      </button>
-
-      <div className="desktop-side-rail__divider" aria-hidden="true" />
-
       <ul className="desktop-side-rail__list">
         {RAIL_ENTRIES.map(entry => {
           const Icon = entry.icon;
@@ -89,6 +73,20 @@ export default function SideRail() {
           </NavLink>
         </li>
       </ul>
+      <div className="desktop-side-rail__divider" aria-hidden="true" />
+      <button
+        type="button"
+        data-settings-trigger
+        className={`desktop-side-rail__item ${isSidebarOpen ? 'desktop-side-rail__item--active' : ''}`}
+        aria-label="Open settings"
+        aria-haspopup="dialog"
+        aria-expanded={isSidebarOpen}
+        title="Settings"
+        onClick={() => setSidebarOpen(true)}
+      >
+        <Settings size={22} aria-hidden="true" />
+        <span>Settings</span>
+      </button>
     </nav>
   );
 }

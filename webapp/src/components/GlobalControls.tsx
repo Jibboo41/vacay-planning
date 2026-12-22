@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { PenLine, Sparkles, StickyNote, Utensils } from 'lucide-react';
+import { PenLine, ClipboardPaste, StickyNote, Utensils } from 'lucide-react';
 import { useTripStore } from '../store/useTripStore';
 import type { ItineraryItem } from '../core/models';
+import { isDayKey, localDayKey, timelineDayKey } from '../core/timelineDetails';
 import AddMenu, { type AddMenuOption } from './AddMenu';
 import AddItineraryModal from './modals/AddItineraryModal';
 import AddNoteModal from './modals/AddNoteModal';
@@ -11,7 +12,7 @@ import AiScoutModal from './modals/AiScoutModal';
 export default function GlobalControls() {
   const items = useTripStore(state => state.items);
   const addItem = useTripStore(state => state.addItem);
-  const updateItem = useTripStore(state => state.updateItem);
+  const activeDayKey = useTripStore(state => state.activeDayKey);
   const isAddMenuOpen = useTripStore(state => state.isAddMenuOpen);
   const addMenuAnchor = useTripStore(state => state.addMenuAnchor);
   const closeAddMenu = useTripStore(state => state.closeAddMenu);
@@ -21,42 +22,33 @@ export default function GlobalControls() {
 
   const [addVisible, setAddVisible] = useState(false);
   const [addNoteVisible, setAddNoteVisible] = useState(false);
-  const [editItem, setEditItem] = useState<ItineraryItem | null>(null);
+  const [draft, setDraft] = useState<ItineraryItem | null>(null);
   const [scoutVisible, setScoutVisible] = useState(false);
 
-  const getEarliestDate = () => {
-    if (items.length === 0) return new Date().toISOString();
-    const sorted = [...items].sort((a, b) => a.startDate.localeCompare(b.startDate));
-    return sorted[0].startDate;
-  };
+  const getActiveDayKey = () => isDayKey(activeDayKey) ? activeDayKey :
+    items.map(item => timelineDayKey(item.startDate)).filter(isDayKey).sort()[0] || localDayKey(new Date());
 
-  const getActiveDayKey = () => getEarliestDate().split('T')[0];
-
-  const addManualItem = () => {
-    const newItem: ItineraryItem = {
-      id: `manual-${Date.now()}`,
-      type: 'activity',
-      title: 'New Activity',
-      startDate: getEarliestDate(),
-      location: { name: 'TBD', address: 'Location TBD', latitude: null, longitude: null }
-    };
-    addItem(newItem);
-    setEditItem(newItem);
-  };
+  const addManualItem = () => setDraft({
+    id: `manual-${Date.now()}`,
+    type: 'activity',
+    title: '',
+    startDate: getActiveDayKey(),
+    location: { name: '', address: '', latitude: null, longitude: null },
+  });
 
   const addMenuOptions: AddMenuOption[] = [
     {
       key: 'parse',
-      label: 'AI Parse',
-      description: 'Paste a confirmation email',
-      icon: Sparkles,
+      label: 'Paste a booking',
+      description: 'Read a confirmation with AI',
+      icon: ClipboardPaste,
       color: 'var(--sys-purple)',
       background: 'rgba(191, 90, 242, 0.16)',
       onSelect: () => setAddVisible(true),
     },
     {
       key: 'manual',
-      label: 'Manual',
+      label: 'Add manually',
       description: 'Create an item yourself',
       icon: PenLine,
       color: 'var(--sys-blue)',
@@ -74,7 +66,7 @@ export default function GlobalControls() {
     },
     {
       key: 'scout',
-      label: 'Scout',
+      label: 'Find food',
       description: 'Find places to eat with AI',
       icon: Utensils,
       color: 'var(--sys-green)',
@@ -94,12 +86,7 @@ export default function GlobalControls() {
         />
       )}
 
-      {addVisible && <AddItineraryModal onClose={() => setAddVisible(false)} onAdd={(item) => {
-        addItem(item);
-        if (item.id.startsWith('manual-')) {
-          setEditItem(item);
-        }
-      }} />}
+      {addVisible && <AddItineraryModal onClose={() => setAddVisible(false)} onAdd={addItem} />}
 
       {addNoteVisible && <AddNoteModal activeDayKey={getActiveDayKey()} onClose={() => setAddNoteVisible(false)} onAdd={(dayKey, title, content) => {
           const note: ItineraryItem = {
@@ -111,11 +98,12 @@ export default function GlobalControls() {
           addItem(note);
       }} />}
 
-      {editItem && (
+      {draft && (
         <EditItineraryModal
-          item={editItem}
-          onClose={() => setEditItem(null)}
-          onSave={(id, updates) => updateItem(id, updates)}
+          isNew
+          item={draft}
+          onClose={() => setDraft(null)}
+          onSave={(_, updates) => addItem({ ...draft, ...updates })}
         />
       )}
 

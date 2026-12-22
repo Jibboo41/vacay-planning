@@ -36,6 +36,30 @@ export function safeBookingUrl(value: string): string {
   throw new Error('Enter a complete HTTP or HTTPS booking link.');
 }
 
+export function pendingBookingDetails(item: ItineraryItem) {
+  const booking = item.activityBooking;
+  if (!supportsActivityBooking(item.type) || booking?.status !== 'not-booked') return;
+
+  const opensOn = bookingOpensOn(item.startDate, booking.opensBefore);
+  const bookBy = booking.bookBy && isDayKey(booking.bookBy) ? booking.bookBy : undefined;
+  let url = '';
+  try { url = safeBookingUrl(booking.url || ''); } catch { /* Ignore unsafe imported links. */ }
+  return { item, opensOn, bookBy, url };
+}
+
+/** Use the opening date for ordering only when there's no explicit deadline. */
+export function listBookingDeadlines(items: readonly ItineraryItem[]) {
+  return items.map(pendingBookingDetails)
+    .filter(entry => entry !== undefined)
+    .sort((a, b) => {
+      const first = a.bookBy ?? a.opensOn;
+      const second = b.bookBy ?? b.opensOn;
+      if (first && !second) return -1;
+      if (!first && second) return 1;
+      return (first ?? '').localeCompare(second ?? '') || a.item.startDate.localeCompare(b.item.startDate);
+    });
+}
+
 export function validateActivityBooking(booking: ActivityBooking, startDate: string): ActivityBooking {
   if (booking.status !== 'not-booked') return { status: booking.status };
   const window = booking.opensBefore;

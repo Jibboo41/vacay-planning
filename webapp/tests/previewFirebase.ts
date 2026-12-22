@@ -3,7 +3,7 @@ import type { ItineraryItem } from '../src/core/models';
 
 const location = { name: 'Paris', address: '', latitude: null, longitude: null };
 const items: ItineraryItem[] = [
-  { id: 'flight', title: 'Flight to Paris', type: 'flight', startDate: '2026-10-17T10:10:00', location, cost: 620, paidAmount: 620 },
+  { id: 'flight', title: 'Flight to Paris', type: 'flight', confirmationNumber: 'FR7Q42', startDate: '2026-10-17T10:10:00', location, cost: 620, paidAmount: 620 },
   { id: 'hotel', title: 'Saint-Germain stay', type: 'hotel', startDate: '2026-10-17T15:00:00', endDate: '2026-10-20T11:00:00', location: { ...location, name: 'Saint-Germain-des-Prés' }, cost: 780, paidAmount: 200 },
   { id: 'walk', title: 'Evening along the Seine', type: 'activity', startDate: '2026-10-17T18:00:00', location: { ...location, name: 'Seine riverbanks' }, description: 'A relaxed walk after checking in.' },
   { id: 'louvre', title: 'A morning at the Louvre', type: 'activity', startDate: '2026-10-18T10:00:00', location: { ...location, name: 'Musée du Louvre' }, cost: 32 },
@@ -18,15 +18,21 @@ const initial = [{ id: 'preview-paris', title: 'Paris getaway', userId: 'preview
   weather: { lastUpdated: Date.now(), forecast: ['2026-10-17', '2026-10-18', '2026-10-19', '2026-10-20'].map(date => ({ date, tempHigh: 64, tempLow: 51, condition: 'Partly cloudy', icon: '⛅', rainfall: .1, snowfall: 0 })) },
 }];
 type PreviewTrip = Record<string, unknown> & { id: string };
-const mapScenario = new URLSearchParams(window.location.search).get('scenario') === 'map';
-const bookingScenario = new URLSearchParams(window.location.search).get('scenario') === 'booking';
-const storageKey = bookingScenario ? 'vacay_preview_booking_trips' : mapScenario ? 'vacay_preview_map_trips' : 'vacay_preview_trips';
 const bookingItems: ItineraryItem[] = [
   { ...items[2], id: 'show-booked', title: 'The Greatest Showman', startDate: '2027-07-02T19:00:00', location: { ...location, name: 'Theatre Royal Drury Lane' }, activityBooking: { status: 'booked' } },
   { ...items[2], id: 'walk-not-required', title: 'Evening along the Thames', startDate: '2027-07-02T21:30:00', location: { ...location, name: 'South Bank' }, activityBooking: { status: 'not-required' } },
   { ...items[3], id: 'museum-not-booked', title: 'Museum visit', startDate: '2027-07-03T10:00:00', location: { ...location, name: 'London' }, activityBooking: { status: 'not-booked', opensBefore: { amount: 90, unit: 'days' }, bookBy: '2027-06-20', url: 'https://example.com/book' } },
 ];
 const bookingInitial = [{ ...initial[0], id: 'preview-booking', title: 'London activities', items: bookingItems, dayDescriptions: {}, weather: null }];
+const londonActivity = { type: 'activity', location: { ...location, name: 'London' } } as const;
+const deadlineItems: ItineraryItem[] = [
+  ...bookingItems,
+  { ...londonActivity, id: 'park', title: 'Richmond Park guided walk', type: 'hiking', startDate: '2027-07-04T10:00:00', activityBooking: { status: 'not-booked' } },
+  { ...londonActivity, id: 'bridge', title: 'Tower Bridge', startDate: '2027-07-03T13:00:00', activityBooking: { status: 'not-booked', opensBefore: { amount: 6, unit: 'weeks' } } },
+  { ...londonActivity, id: 'palace', title: 'Buckingham Palace tour', startDate: '2027-07-05T12:00:00', activityBooking: { status: 'not-booked', bookBy: '2026-08-01' } },
+  { ...londonActivity, id: 'river', title: 'Thames evening cruise', startDate: '2027-07-04T19:00:00', activityBooking: { status: 'not-booked', bookBy: '2027-06-30', url: 'https://example.com/cruise' } },
+];
+const deadlinesInitial = [{ ...bookingInitial[0], id: 'preview-deadlines', items: deadlineItems, todos: [] }];
 const mapInitial = [{ ...initial[0], id: 'preview-map', title: 'Paris map and transit preview', items: [
   items[0],
   { ...items[2], imageUrl: '/tests/fixtures/paris-thumbnail.jpg', location: { ...location, name: 'Seine riverbanks', latitude: 48.8584, longitude: 2.2945 } },
@@ -34,7 +40,11 @@ const mapInitial = [{ ...initial[0], id: 'preview-map', title: 'Paris map and tr
   { id: 'broken-photo', type: 'activity', title: 'Notre-Dame visit', startDate: '2026-10-18T12:00:00', imageUrl: '/tests/fixtures/missing.jpg', location: { ...location, name: 'Notre-Dame', latitude: 48.853, longitude: 2.3499 } },
   { id: 'train', type: 'transit', title: 'Train to Paris', startDate: '2026-10-17T12:00:00', cost: 150, paidAmount: 50, location: { ...location, name: 'Gare du Nord', latitude: 48.8809, longitude: 2.3553 } },
 ] }];
-let trips: PreviewTrip[] = JSON.parse(localStorage.getItem(storageKey) || 'null') || (bookingScenario ? bookingInitial : mapScenario ? mapInitial : initial);
+const scenario = new URLSearchParams(window.location.search).get('scenario');
+const scenarios = new Map<string, PreviewTrip[]>([['booking', bookingInitial], ['deadlines', deadlinesInitial], ['map', mapInitial]]);
+const fixture = scenario && scenarios.get(scenario);
+const storageKey = fixture ? `vacay_preview_${scenario}_trips` : 'vacay_preview_trips';
+let trips: PreviewTrip[] = JSON.parse(localStorage.getItem(storageKey) || 'null') || fixture || initial;
 localStorage.setItem('vacay_current_trip_id', trips[0]?.id || '');
 export const db = {};
 export const auth = { currentUser: { uid: 'preview-user', displayName: 'Preview account', email: 'preview@example.test', photoURL: null }, signOut: async () => {} };

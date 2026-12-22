@@ -12,7 +12,7 @@ import {
   Navigation,
   Plane,
   Plus,
-  Sparkles,
+  Palette,
   StickyNote,
   Terminal,
   TrainFront,
@@ -41,7 +41,7 @@ const ITEM_FILTERS: { type: string; label: string; icon: LucideIcon }[] = [
 ];
 
 const THEMES = [
-  { key: 'default', label: 'Default', swatch: 'linear-gradient(135deg, #0A84FF 0%, #BF5AF2 100%)' },
+  { key: 'default', label: 'Default', swatch: '#252a32' },
   { key: 'sunset', label: 'Sunset', swatch: 'linear-gradient(135deg, #FF3B30 0%, #FF9F0A 50%, #FFD60A 100%)' },
   { key: 'midnight', label: 'Midnight', swatch: 'linear-gradient(135deg, #5E5CE6 0%, #BF5AF2 60%, #32ADE6 100%)' },
   { key: 'forest', label: 'Forest', swatch: 'linear-gradient(135deg, #30D158 0%, #34C759 50%, #32ADE6 100%)' },
@@ -382,7 +382,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                   style={{ color: 'var(--sys-purple)', background: 'rgba(191, 90, 242, 0.16)' }}
                   aria-hidden="true"
                 >
-                  <Sparkles size={18} />
+                  <Palette size={18} />
                 </span>
                 <span className="settings-row__text">
                   <span className="settings-row__title">Tinted cards</span>

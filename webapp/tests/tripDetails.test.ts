@@ -91,3 +91,30 @@ describe('item image saves', () => {
     vi.restoreAllMocks();
   });
 });
+
+describe('timeline editing', () => {
+  it('saves a completed manual entry with the selected date and optional dining time', async () => {
+    const refresh = vi.spyOn(useTripStore.getState(), 'refreshWeather').mockResolvedValue(undefined);
+    try {
+      const dinner = { ...item, id: 'new', title: 'Dinner', type: 'food' as const, startDate: '2026-10-18T19:30:00' };
+      expect(await useTripStore.getState().addItem(dinner)).toBe(true);
+      expect(sdk.updateDoc).toHaveBeenCalledTimes(1);
+      expect(sdk.updateDoc.mock.calls[0][1].items).toEqual([item, dinner]);
+    } finally { refresh.mockRestore(); }
+  });
+
+  it('rolls back unsuccessful additions so a retry can save once', async () => {
+    sdk.updateDoc.mockRejectedValueOnce(new Error('Offline'));
+    expect(await useTripStore.getState().addItem({ ...item, id: 'draft' })).toBe(false);
+    expect(useTripStore.getState().items).toEqual([item]);
+    expect(useTripStore.getState().lastSaveError).toBe('Offline');
+  });
+
+  it('clears selected dates and map focus when switching trips', () => {
+    useTripStore.getState().setActiveDayKey('2026-10-18');
+    useTripStore.getState().toggleDayFilter('2026-10-18');
+    useTripStore.getState().setFocusedLocation({ lat: 12, lng: 13 });
+    useTripStore.getState().setCurrentTrip('rome');
+    expect(useTripStore.getState()).toMatchObject({ activeDayKey: '', hiddenDayFilters: [], focusedLocation: null });
+  });
+});

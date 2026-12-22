@@ -1,4 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
+import { CalendarDays, ChevronDown } from 'lucide-react';
+import { formatTripRange } from './core/timelineDetails';
 import TimelineScreen from './components/TimelineScreen';
 import SummaryScreen from './components/SummaryScreen';
 import MapViewScreen from './components/MapViewScreen';
@@ -76,11 +78,26 @@ const SyncStatus = () => {
   );
 };
 
+function TripBanner() {
+  const title = useTripStore(state => state.trips.find(trip => trip.id === state.currentTripId)?.title);
+  const items = useTripStore(state => state.items);
+  const descriptions = useTripStore(state => state.dayDescriptions);
+  const range = formatTripRange(items, descriptions);
+  return (
+    <header className="desktop-trip-banner">
+      <Link to="/trips" title="Switch trips">
+        <BrandMark size={30} />
+        <h1 className="desktop-trip-banner__title">{title || 'Current trip'}</h1>
+        <ChevronDown size={16} />
+      </Link>
+      {range && <span><CalendarDays size={15} />{range}</span>}
+    </header>
+  );
+}
+
 function MainLayout({ children }: { children: React.ReactNode }) {
   const currentTripId = useTripStore(state => state.currentTripId);
   const userId = useTripStore(state => state.userId);
-  const tripTitle = useTripStore(state =>
-    state.trips.find(trip => trip.id === state.currentTripId)?.title);
   const location = useLocation();
   const [isWide, setIsWide] = useState(window.innerWidth >= 1000);
 
@@ -118,9 +135,7 @@ function MainLayout({ children }: { children: React.ReactNode }) {
       <SideRail />
       {showSplitLayout ? (
         <div className="desktop-split-layout">
-          <header className="desktop-trip-banner">
-            <h1 className="desktop-trip-banner__title">{tripTitle || 'Current Trip'}</h1>
-          </header>
+          <TripBanner />
           <SplitPane
             leftLabel="Timeline"
             left={<TimelineScreen title="Timeline" />}
@@ -236,11 +251,11 @@ function App() {
 
   return (
     <BrowserRouter>
-      <div className="ambient-bg">
+      {b1 && <div className="ambient-bg">
         <div className="blob blob-1" style={b1 ? { background: b1 } : undefined} />
         <div className="blob blob-2" style={b2 ? { background: b2 } : undefined} />
         <div className="blob blob-3" style={b3 ? { background: b3 } : undefined} />
-      </div>
+      </div>}
 
       <div className="app-content-root">
         {(loading || (userId && !initialized)) && (

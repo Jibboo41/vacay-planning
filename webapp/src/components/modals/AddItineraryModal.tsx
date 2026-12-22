@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Sparkles, Loader } from 'lucide-react';
+import { X, ClipboardPaste, Loader } from 'lucide-react';
 import type { ItineraryItem } from '../../core/models';
 import { parseItinerary } from '../../data/api';
 import { useTripStore } from '../../store/useTripStore';
@@ -114,7 +114,7 @@ export default function AddItineraryModal({ onClose, onAdd }: AddItineraryModalP
             disabled={isLoading || !emailText.trim()}
             className="btn btn--primary btn--lg"
           >
-            {isLoading ? <Loader size={20} className="spinning" /> : <Sparkles size={20} />}
+            {isLoading ? <Loader size={20} className="spinning" /> : <ClipboardPaste size={20} />}
             {isLoading ? 'Parsing...' : 'Parse with AI'}
           </button>
         </div>

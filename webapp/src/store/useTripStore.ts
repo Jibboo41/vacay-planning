@@ -67,6 +67,9 @@ interface TripStore {
   editingExpense: Expense | null;
   activeFilters: string[];
   hiddenDayFilters: string[];
+  showAllDays: () => void;
+  activeDayKey: string;
+  setActiveDayKey: (dayKey: string) => void;
   tintedBackgrounds: boolean;
   isWeatherRefreshing: boolean;
   
@@ -89,7 +92,7 @@ interface TripStore {
   renameTrip: (tripId: string, newTitle: string) => Promise<void>;
   
   // Item Actions
-  addItem: (item: ItineraryItem) => Promise<void>;
+  addItem: (item: ItineraryItem) => Promise<boolean>;
   updateItem: (id: string, updatedFields: Partial<ItineraryItem>) => Promise<boolean>;
   deleteItem: (id: string) => Promise<void>;
   toggleFilter: (type: string) => void;
@@ -201,6 +204,9 @@ export const useTripStore = create<TripStore>((set, get) => ({
   editingExpense: null,
   activeFilters: [...ALL_TIMELINE_FILTERS],
   hiddenDayFilters: [],
+  showAllDays: () => set({ hiddenDayFilters: [] }),
+  activeDayKey: '',
+  setActiveDayKey: (activeDayKey) => set({ activeDayKey }),
   tintedBackgrounds: localStorage.getItem('vacay_tinted_backgrounds') === 'true',
   isWeatherRefreshing: false,
   debugLogs: [],
@@ -349,6 +355,9 @@ export const useTripStore = create<TripStore>((set, get) => ({
     const trip = trips.find(t => t.id === tripId);
     set({ 
       currentTripId: tripId,
+      activeDayKey: '',
+      hiddenDayFilters: [],
+      focusedLocation: null,
       items: trip?.items || [],
       todos: trip?.todos || [],
       packingItems: trip?.packingItems || [],
@@ -374,7 +383,7 @@ export const useTripStore = create<TripStore>((set, get) => ({
     if (!userId) throw new Error("User not authenticated.");
     const newTrip = { title, userId, items: [], createdAt: Date.now() };
     const docRef = await addDoc(collection(db, "trips"), newTrip);
-    set({ currentTripId: docRef.id, items: [], todos: [], packingItems: [], expenses: [], weather: null, generalNotes: [], creditCards: [], cardNotes: '', dayDescriptions: {} });
+    set({ currentTripId: docRef.id, activeDayKey: '', hiddenDayFilters: [], focusedLocation: null, items: [], todos: [], packingItems: [], expenses: [], weather: null, generalNotes: [], creditCards: [], cardNotes: '', dayDescriptions: {} });
     localStorage.setItem('vacay_current_trip_id', docRef.id);
     return docRef.id;
   },
@@ -382,7 +391,7 @@ export const useTripStore = create<TripStore>((set, get) => ({
   deleteTrip: async (tripId) => {
     await deleteDoc(doc(db, "trips", tripId));
     if (get().currentTripId === tripId) {
-      set({ currentTripId: null, items: [], todos: [], packingItems: [], expenses: [], weather: null, generalNotes: [], creditCards: [], cardNotes: '', dayDescriptions: {} });
+      set({ currentTripId: null, activeDayKey: '', hiddenDayFilters: [], focusedLocation: null, items: [], todos: [], packingItems: [], expenses: [], weather: null, generalNotes: [], creditCards: [], cardNotes: '', dayDescriptions: {} });
       localStorage.removeItem('vacay_current_trip_id');
     }
   },
@@ -414,24 +423,23 @@ export const useTripStore = create<TripStore>((set, get) => ({
 
   addItem: async (item) => {
     const { currentTripId, items, initialized } = get();
-    if (!currentTripId || !initialized) return;
-    
-    // Normalize before saving to server
-    const normalizedItem = {
-      ...item,
-      type: (item.type as string) === 'hike' ? 'hiking' : item.type
-    };
+    if (!currentTripId || !initialized) return false;
+
+    const normalizedItem: ItineraryItem = { ...item, type: item.type === 'hike' ? 'hiking' : item.type };
     const newItems = [...items, normalizedItem];
-    
     set({ items: newItems, saving: true, lastSaveError: null });
     try {
-      await updateDoc(doc(db, "trips", currentTripId), { items: scrubData(newItems) });
+      await updateDoc(doc(db, 'trips', currentTripId), { items: scrubData(newItems) });
       set({ saving: false });
-      // Auto-trigger weather refresh for new items
-      get().refreshWeather();
-    } catch (err: any) {
-      console.error("Save failed:", err);
-      set({ saving: false, lastSaveError: err.message });
+      if (get().currentTripId === currentTripId) get().refreshWeather();
+      return true;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Could not save this item.';
+      set(state => ({
+        saving: false, lastSaveError: message,
+        ...(state.currentTripId === currentTripId && state.items === newItems ? { items } : {}),
+      }));
+      return false;
     }
   },
 

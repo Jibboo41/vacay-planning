@@ -11,5 +11,5 @@ export function readAppearance(): Appearance {
 export function applyAppearance(appearance: Appearance) {
   document.documentElement.dataset.appearance = appearance;
   document.documentElement.style.colorScheme = appearance;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', appearance === 'light' ? '#f0f2f8' : '#0f1014');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', appearance === 'light' ? '#f5f6f8' : '#13161a');
 }

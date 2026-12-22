@@ -50,7 +50,7 @@ export default function AiScoutModal({ onClose, onAdd }: AiScoutModalProps) {
       id: crypto.randomUUID(),
       type: 'food',
       title: res.name,
-      startDate: selectedStop.startDate,
+      startDate: selectedStop.startDate.split('T')[0],
       description: res.description, // No sparkles added here
       location: {
         name: res.name,

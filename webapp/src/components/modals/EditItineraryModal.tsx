@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { X, Save, Sparkles, Loader, Utensils } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { X, Save, Download, Loader, Utensils } from 'lucide-react';
 import type { ActivityBooking, ItineraryItem } from '../../core/models';
 import { parseAllTrailsUrl } from '../../data/api';
 import ItemImageField from '../ItemImageField';
@@ -11,6 +11,7 @@ import { supportsActivityBooking, validateActivityBooking } from '../../core/act
 
 interface EditItineraryModalProps {
   item: ItineraryItem;
+  isNew?: boolean;
   onClose: () => void;
   onSave: (id: string, updates: Partial<ItineraryItem>) => Promise<boolean>;
 }
@@ -21,7 +22,7 @@ function splitDateTime(dateStr: string): [string, string] {
   return [datePart, timePart.slice(0, 5)];
 }
 
-export default function EditItineraryModal({ item, onClose, onSave }: EditItineraryModalProps) {
+export default function EditItineraryModal({ item, onClose, onSave, isNew = false }: EditItineraryModalProps) {
   const [initDate, initTime] = splitDateTime(item.startDate);
   const [initEndDate, initEndTime] = item.endDate ? splitDateTime(item.endDate) : ['', ''];
 
@@ -42,7 +43,7 @@ export default function EditItineraryModal({ item, onClose, onSave }: EditItiner
   const [title, setTitle]           = useState(item.title);
   const [type, setType]             = useState((item.type as string) === 'hike' ? 'hiking' : item.type);
   const [date, setDate]             = useState(initDate);
-  const [time, setTime]             = useState(initTime);
+  const startTime = useRef<HTMLInputElement>(null);
   const [endDate, setEndDate]       = useState(initEndDate);
   const [endTime, setEndTime]       = useState(initEndTime);
   const [confirmationNumber, setConfirmationNumber] = useState(item.confirmationNumber ?? '');
@@ -106,6 +107,7 @@ export default function EditItineraryModal({ item, onClose, onSave }: EditItiner
 
   const handleSave = async () => {
     if (saving || imageBusy) return;
+    if (!date) { setSaveError('Choose a date before saving.'); return; }
     if (!title.trim()) { setSaveError('Add a title before saving.'); return; }
     setSaving(true);
     setSaveError('');
@@ -116,7 +118,8 @@ export default function EditItineraryModal({ item, onClose, onSave }: EditItiner
     let savedImageUrl = validateImageUrl(imageUrl);
     if (imageFile) { uploaded = await uploadItemImage(imageFile); savedImageUrl = uploaded.url; }
     if (useTripStore.getState().currentTripId !== editingTripId) throw new Error('The active trip changed. Reopen this item to edit it.');
-    const startDateString = type === 'food' ? date : date ? (time ? `${date}T${time}:00` : date) : item.startDate;
+    const time = startTime.current?.value ?? initTime;
+    const startDateString = time ? `${date}T${time}:00` : date;
     const endDateString = type === 'food' ? undefined : endDate ? (endTime ? `${endDate}T${endTime}:00` : endDate) : undefined;
 
     const saved = await onSave(item.id, {
@@ -221,45 +224,39 @@ export default function EditItineraryModal({ item, onClose, onSave }: EditItiner
     <div className="modal-backdrop" onClick={() => { if (!saving && !imageBusy) onClose(); }}>
       <div
         className="modal-sheet"
-        role="dialog" aria-modal="true" aria-label="Edit itinerary details"
+        role="dialog" aria-modal="true" aria-label={isNew ? "Add itinerary item" : "Edit itinerary details"}
         onClick={e => e.stopPropagation()}
       >
         <div className="modal-pull-indicator" />
         {/* Header */}
         <div className="modal-header">
-          <h2 className="modal-title">Edit Details</h2>
+          <h2 className="modal-title">{isNew ? 'Add to timeline' : 'Edit details'}</h2>
           <button onClick={onClose} disabled={saving || imageBusy} className="icon-btn icon-btn--round" aria-label="Close item editor"><X size={18} /></button>
         </div>
 
         {/* Scrollable form body */}
-        <fieldset disabled={saving} style={{ flex: 1, minHeight: 0, minWidth: 0, overflowY: 'auto', border: 0, margin: 0, padding: '0 12px 16px 0' }}>
-
-          <ItemImageField url={imageUrl} file={imageFile} disabled={saving} onBusyChange={setImageBusy} onChange={(url, file) => { setImageUrl(url); setImageFile(file); }} />
-
+        <div className="item-editor-scroll">
+        <fieldset disabled={saving} className="item-editor-fields">
+          {!isNew && <ItemImageField url={imageUrl} file={imageFile} disabled={saving} onBusyChange={setImageBusy} onChange={(url, file) => { setImageUrl(url); setImageFile(file); }} />}
           {/* Title */}
           <div className="edit-field-group">
-            <label className="edit-field-label">Title</label>
-            <input
+            <label className="edit-field-label" htmlFor="item-title">Title</label>
+            <input id="item-title"
               className="edit-field-input"
               type="text"
               value={title}
               onChange={e => setTitle(e.target.value)}
-              onFocus={() => {
-                if (title === 'New Activity' || title === 'New Trip Stop') {
-                  setTitle('');
-                }
-              }}
               placeholder="Activity name"
             />
           </div>
 
           {/* Category */}
           <div className="edit-field-group">
-            <label className="edit-field-label">Category</label>
-            <select
+            <label className="edit-field-label" htmlFor="item-type">Category</label>
+            <select id="item-type"
               className="edit-field-input"
               value={type}
-              onChange={e => setType(e.target.value as any)}
+              onChange={e => setType(e.target.value as ItineraryItem['type'])}
             >
               <option value="activity">Activity</option>
               <option value="hiking">Hiking / Trail</option>
@@ -271,9 +268,26 @@ export default function EditItineraryModal({ item, onClose, onSave }: EditItiner
               <option value="note">Note / Reminder</option>
             </select>
           </div>
+
+          <div className="item-editor-dates">
+            <div className="edit-field-group">
+              <label className="edit-field-label" htmlFor="item-start-date">{type === 'flight' ? 'Takeoff date' : 'Date'}</label>
+              <input
+                className="edit-field-input"
+                type="date" id="item-start-date"
+                value={date}
+                onInput={e => setDate(e.currentTarget.value)}
+              />
+            </div>
+
+            {type !== 'note' && <div className="edit-field-group">
+              <label className="edit-field-label" htmlFor="item-start-time">{type === 'flight' ? 'Takeoff time' : 'Time (optional)'}</label>
+              <input id="item-start-time" className="edit-field-input"
+                type="time" ref={startTime} defaultValue={initTime} />
+            </div>}
+          </div>
           {supportsActivityBooking(type) && <ActivityBookingFields value={activityBooking} startDate={date || item.startDate} onChange={setActivityBooking} />}
           {type === 'note' ? (
-            /* Note-only View: Title + Description only */
             <div className="edit-field-group" style={{ marginBottom: 0 }}>
               <label className="edit-field-label">Note Content</label>
               <textarea
@@ -312,33 +326,6 @@ export default function EditItineraryModal({ item, onClose, onSave }: EditItiner
                 </div>
               </div>
 
-              {/* Start Date & Time */}
-              <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-                <div className="edit-field-group" style={{ flex: '0 0 auto' }}>
-                  <label className="edit-field-label">{type === 'flight' ? 'Takeoff Date' : 'Date'}</label>
-                  <input
-                    className="edit-field-input"
-                    style={{ width: 'auto', minWidth: '150px' }}
-                    type="date"
-                    value={date}
-                    onChange={e => setDate(e.target.value)}
-                  />
-                </div>
-
-                {type !== 'food' && (
-                  <div className="edit-field-group" style={{ flex: '0 0 auto' }}>
-                    <label className="edit-field-label">{type === 'flight' ? 'Takeoff Time' : 'Time'}</label>
-                    <input
-                      className="edit-field-input"
-                      style={{ width: 'auto', minWidth: '130px' }}
-                      type="time"
-                      value={time}
-                      onChange={e => setTime(e.target.value)}
-                    />
-                  </div>
-                )}
-              </div>
-
               {/* End Date & Time */}
               {type !== 'food' && (
                 <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
@@ -367,7 +354,7 @@ export default function EditItineraryModal({ item, onClose, onSave }: EditItiner
                     style={{ width: 'auto', minWidth: '130px' }}
                     type="time"
                     value={endTime}
-                    onFocus={() => { if (!endTime && time) setEndTime(time); }}
+                    onFocus={() => { if (!endTime && startTime.current?.value) setEndTime(startTime.current.value); }}
                     onChange={e => setEndTime(e.target.value)}
                   />
                 </div>
@@ -528,7 +515,7 @@ export default function EditItineraryModal({ item, onClose, onSave }: EditItiner
                         aria-label="Import trail stats from AllTrails"
                         title="Import trail stats"
                       >
-                        {isParsingAllTrails ? <Loader size={18} className="spinning" /> : <Sparkles size={18} />}
+                        {isParsingAllTrails ? <Loader size={18} className="spinning" /> : <Download size={18} />}
                       </button>
                     </div>
                   </div>
@@ -612,7 +599,9 @@ export default function EditItineraryModal({ item, onClose, onSave }: EditItiner
           )}
 
 
-          </fieldset>
+          {isNew && <ItemImageField url={imageUrl} file={imageFile} disabled={saving} onBusyChange={setImageBusy} onChange={(url, file) => { setImageUrl(url); setImageFile(file); }} />}
+        </fieldset>
+        </div>
 
         {saveError && <p className="field-error" role="alert">{saveError}</p>}
 
@@ -624,7 +613,7 @@ export default function EditItineraryModal({ item, onClose, onSave }: EditItiner
             className="btn btn--primary btn--lg"
           >
             {saving ? <Loader size={18} className="spinning" /> : <Save size={18} />}
-            {saving ? 'Saving…' : 'Save Changes'}
+            {saving ? 'Saving…' : isNew ? 'Add item' : 'Save changes'}
           </button>
         </div>
       </div>

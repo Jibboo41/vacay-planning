@@ -1,6 +1,6 @@
 import { CircleHelp, CalendarClock, ExternalLink } from 'lucide-react';
 import type { ItineraryItem } from '../core/models';
-import { bookingDateLabel, bookingOpensOn, safeBookingUrl } from '../core/activityBooking';
+import { bookingDateLabel, pendingBookingDetails } from '../core/activityBooking';
 import { BOOKING_STATUSES } from './activityBookingStatuses';
 
 export function ActivityBookingBadge({ item, onEdit }: { item: ItineraryItem; onEdit: () => void }) {
@@ -10,16 +10,15 @@ export function ActivityBookingBadge({ item, onEdit }: { item: ItineraryItem; on
 }
 
 export function ActivityBookingTiming({ item }: { item: ItineraryItem }) {
-  const booking = item.activityBooking;
-  if (booking?.status !== 'not-booked') return null;
-  const opens = bookingOpensOn(item.startDate, booking.opensBefore);
-  let url = '';
-  try { url = safeBookingUrl(booking.url || ''); } catch { /* Don't render an unsafe imported link. */ }
+  const details = pendingBookingDetails(item);
+  if (!details) return null;
+  const { opensOn, bookBy, url } = details;
+  const window = item.activityBooking?.opensBefore;
   return <div className="activity-booking-timing">
     <div><CalendarClock size={16} aria-hidden="true" /><span>
-      {opens && <>Booking opens <strong>{bookingDateLabel(opens)}</strong>{booking.opensBefore && <span className="booking-lead-time"> · {booking.opensBefore.amount} {booking.opensBefore.unit} ahead</span>}</>}
-      {booking.bookBy && <span className="booking-deadline">Book by <strong>{bookingDateLabel(booking.bookBy)}</strong></span>}
-      {!opens && !booking.bookBy && 'Not booked · Booking timing not set'}
+      {opensOn && <>Booking opens <strong>{bookingDateLabel(opensOn)}</strong>{window && <span className="booking-lead-time"> · {window.amount} {window.unit} ahead</span>}</>}
+      {bookBy && <span className="booking-deadline">Book by <strong>{bookingDateLabel(bookBy)}</strong></span>}
+      {!opensOn && !bookBy && 'Not booked · Booking timing not set'}
     </span></div>
     {url && <a href={url} target="_blank" rel="noopener noreferrer" onClick={event => event.stopPropagation()}><ExternalLink size={14} aria-hidden="true" />Book</a>}
   </div>;

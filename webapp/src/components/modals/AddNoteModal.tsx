@@ -8,19 +8,15 @@ interface AddNoteModalProps {
 }
 
 export default function AddNoteModal({ activeDayKey, onClose, onAdd }: AddNoteModalProps) {
+  const [date, setDate] = useState(activeDayKey);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
 
   const handleSave = () => {
     if (!content.trim() && !title.trim()) return;
-    onAdd(activeDayKey, title, content);
+    onAdd(date, title, content);
     onClose();
   };
-
-  const dayLabel = (() => {
-    const d = new Date(`${activeDayKey}T12:00:00`);
-    return d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
-  })();
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -29,17 +25,16 @@ export default function AddNoteModal({ activeDayKey, onClose, onAdd }: AddNoteMo
 
         {/* Header */}
         <div className="modal-header">
-          <div className="modal-title">
-            <h2>New Note</h2>
-            <p className="modal-subtitle">
-              Adding to {dayLabel}
-            </p>
-          </div>
+          <h2 className="modal-title">New note</h2>
           <button onClick={onClose} className="icon-btn icon-btn--round" aria-label="Close"><X size={18} /></button>
         </div>
 
         {/* Form */}
         <div className="modal-form">
+          <label className="edit-field-group">
+            <span className="edit-field-label">Date</span>
+            <input className="edit-field-input" type="date" value={date} onInput={e => setDate(e.currentTarget.value)} />
+          </label>
           <div className="edit-field-group">
             <label className="edit-field-label">Title (optional)</label>
             <input
@@ -68,7 +63,7 @@ export default function AddNoteModal({ activeDayKey, onClose, onAdd }: AddNoteMo
         <div className="modal-footer modal-footer--safe">
           <button
             onClick={handleSave}
-            disabled={!content.trim() && !title.trim()}
+            disabled={!date || (!content.trim() && !title.trim())}
             className="btn btn--primary btn--lg"
           >
             Add Note

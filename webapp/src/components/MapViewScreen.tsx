@@ -1,10 +1,12 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { useTripStore } from '../store/useTripStore';
-import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Popup, Polyline, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
-import { Menu, Loader, X, RefreshCw, ArrowRight } from 'lucide-react';
-import { makeMapItemIcon, MAP_ITEM_COLORS as TYPE_COLORS } from './mapItemIcon';
+import { Loader, X, RefreshCw, ArrowRight, MapPin, Maximize, Layers, ChevronDown, ChevronUp, Check } from 'lucide-react';
+import MapItemMarker from './MapItemMarker';
+import { itemColors } from './itineraryIcons';
+import { hasCoordinates, formatTimelineDayLabel, timelineDayKey as getDayKey, type TimelineEntry } from '../core/timelineDetails';
 
 const DAY_PALETTE = ['var(--sys-blue)', 'var(--sys-green)', 'var(--sys-orange)', 'var(--sys-purple)', '#FF6B6B', 'var(--sys-cyan)'];
 
@@ -19,7 +21,7 @@ function mapsUrl(lat: number, lng: number, name: string) {
     : `https://maps.google.com/?q=${encodeURIComponent(name)}&ll=${lat},${lng}`;
 }
 
-function getDayKey(dateStr: string) { return dateStr.split('T')[0]; }
+
 
 interface RouteSegment {
   type: 'driving' | 'flight';
@@ -72,8 +74,9 @@ function FitBounds({ positions }: { positions: [number, number][] }) {
     }
     
     map.fitBounds(L.latLngBounds(positions), { 
-      paddingTopLeft: [20, 120], 
-      paddingBottomRight: [20, 60],
+      paddingTopLeft: [32, 132],
+      paddingBottomRight: [32, 72],
+      maxZoom: 15,
       animate: true
     });
     hasInitialFit.current = true;
@@ -148,23 +151,25 @@ function ResizeHandler() {
 }
 
 export default function MapViewScreen() {
-  const { items, setSidebarOpen, activeFilters, hiddenDayFilters, toggleDayFilter } = useTripStore();
+  const { items, activeFilters, hiddenDayFilters, toggleDayFilter, showAllDays, showAllFilters, setFocusedLocation } = useTripStore();
+  const [legendOpen, setLegendOpen] = useState(false);
+  const [fitRequest, setFitRequest] = useState(0);
+  const hasLocations = items.some(hasCoordinates);
 
   const mappable = useMemo(() => {
-    const list: any[] = [];
+    const list: (TimelineEntry & { _isFlightTakeoff?: boolean })[] = [];
     items.forEach(item => {
-      const hasCoords = typeof item.location.latitude === 'number' && typeof item.location.longitude === 'number';
-      if (!hasCoords) return;
+      if (!hasCoordinates(item)) return;
       if (!activeFilters.includes(item.type)) return;
 
       const startKey = getDayKey(item.startDate);
       if (!hiddenDayFilters.includes(startKey)) {
-        list.push({ ...item, _renderDate: item.startDate, _isBase: true });
+        list.push({ ...item, _renderDate: item.startDate });
       }
 
       if (item.endDate && (item.type === 'hotel' || item.type === 'rental-car')) {
         const endKey = getDayKey(item.endDate);
-        if (!hiddenDayFilters.includes(endKey)) {
+        if (endKey !== startKey && !hiddenDayFilters.includes(endKey)) {
           list.push({ ...item, _renderDate: item.endDate, _isCheckout: true });
         }
       }
@@ -211,7 +216,7 @@ export default function MapViewScreen() {
 
   // ─── Geocode Landing Airports ─────────────────────────────────────────────
   useEffect(() => {
-    const flights = items.filter(i => i.type === 'flight' && i.location.latitude);
+    const flights = items.filter(i => i.type === 'flight' && hasCoordinates(i));
     if (flights.length === 0) return;
 
     const parseAndGeocode = async () => {
@@ -269,10 +274,10 @@ export default function MapViewScreen() {
     return pos;
   }, [mappable, flightLandings]);
 
-  const center: [number, number] = allPositions[0] ?? [48.7596, -113.787];
+  const center = allPositions[0];
 
   const byDayMap = useMemo(() => {
-    const map = new Map<string, any[]>();
+    const map = new Map<string, typeof mappable>();
     for (const item of mappable) {
       const key = getDayKey(item._renderDate);
       if (!map.has(key)) map.set(key, []);
@@ -286,13 +291,14 @@ export default function MapViewScreen() {
   const allTripDayKeys = useMemo(() => {
     const keys = new Set<string>();
     items.forEach(item => {
+      if (!hasCoordinates(item) || !activeFilters.includes(item.type)) return;
       keys.add(getDayKey(item.startDate));
       if (item.endDate && (item.type === 'hotel' || item.type === 'rental-car')) {
         keys.add(getDayKey(item.endDate));
       }
     });
     return [...keys].sort();
-  }, [items]);
+  }, [items, activeFilters]);
 
   useEffect(() => {
     if (mappable.length < 2) {
@@ -323,7 +329,7 @@ export default function MapViewScreen() {
           // Find if there's an active stay (hotel/rental) that covers this day.
           const activeStay = items.find(item => {
             if (item.type !== 'hotel' && item.type !== 'rental-car') return false;
-            if (!item.location.latitude) return false;
+            if (!hasCoordinates(item) || !activeFilters.includes(item.type)) return false;
             const startK = getDayKey(item.startDate);
             const endK = item.endDate ? getDayKey(item.endDate) : startK;
             return key >= startK && key <= endK;
@@ -340,12 +346,12 @@ export default function MapViewScreen() {
             // Prepend stay if it's NOT the check-in day (meaning we started the day there)
             // and the first stop isn't already this stay.
             if (!isCheckinDay && stops[0]?.id !== activeStay.id) {
-              stops = [{ ...activeStay, _renderDate: key, _isVirtual: true }, ...stops];
+              stops = [{ ...activeStay, _renderDate: key }, ...stops];
             }
             // Append stay if it's NOT the checkout day (meaning we sleep there tonight)
             // and the last stop isn't already this stay.
             if (!isCheckoutDay && stops[stops.length - 1]?.id !== activeStay.id) {
-              stops.push({ ...activeStay, _renderDate: key, _isVirtual: true });
+              stops.push({ ...activeStay, _renderDate: key });
             }
           }
           // ──────────────────────────────────────────────────────────────────────
@@ -442,7 +448,7 @@ export default function MapViewScreen() {
     fetchAllRoutes();
 
     return () => { isMounted = false; };
-  }, [dayKeys, byDayMap, mappable.length, allTripDayKeys, flightLandings, items, refreshTick]);
+  }, [dayKeys, byDayMap, mappable.length, allTripDayKeys, flightLandings, items, activeFilters, refreshTick]);
 
   const crossDayLines: [number, number][][] = [];
   for (let i = 0; i < dayKeys.length - 1; i++) {
@@ -463,30 +469,41 @@ export default function MapViewScreen() {
   return (
     <div className="map-screen">
       <div className="screen-header map-screen__header">
-        <button
-          className="header-icon-btn legacy-menu-button"
-          onClick={() => setSidebarOpen(true)}
-          aria-label="Open sidebar"
-        >
-          <Menu size={24} />
-        </button>
         <div className="screen-header__titles">
           <h1 className="page-title">Destinations</h1>
-          <p className="page-subtitle">
+          {center && <p className="page-subtitle">
             {mappable.length} stop{mappable.length !== 1 ? 's' : ''} · {dayKeys.length} day{dayKeys.length !== 1 ? 's' : ''}
-          </p>
+          </p>}
         </div>
-        <button
-          className="icon-btn icon-btn--lg icon-btn--accent"
-          onClick={handleRefresh}
-          disabled={routeStatus === 'loading'}
-          aria-label="Recalculate routes"
-          title="Recalculate routes"
-        >
-          <RefreshCw size={20} className={routeStatus === 'loading' ? 'spinning' : ''} />
-        </button>
+        {center && <div className="screen-header__actions">
+          <button className="icon-btn icon-btn--plain" aria-label="Fit all visible stops" title="Fit all visible stops"
+            onClick={() => { setFocusedLocation(null); setFitRequest(value => value + 1); }}>
+            <Maximize size={18} />
+          </button>
+          {mappable.length > 1 && <button
+            className="icon-btn icon-btn--plain"
+            onClick={handleRefresh}
+            disabled={routeStatus === 'loading'}
+            aria-label="Recalculate routes"
+            title="Recalculate routes"
+          >
+            <RefreshCw size={17} className={routeStatus === 'loading' ? 'spinning' : ''} />
+          </button>}
+        </div>}
       </div>
 
+      {!center ? (
+        <div className="empty-state map-empty">
+          <MapPin size={30} />
+          <h2 className="empty-state__title">{hasLocations ? 'All stops are hidden' : 'No places pinned yet'}</h2>
+          {hasLocations ?
+            <button className="btn btn--tonal" onClick={() => {
+              showAllDays();
+              if (!allTripDayKeys.length) showAllFilters();
+            }}>{allTripDayKeys.length ? 'Show all days' : 'Show all stops'}</button> :
+            <p className="empty-state__text">Choose a location from the address suggestions when editing a timeline item to see it here.</p>}
+        </div>
+      ) : (
       <MapContainer
         center={center}
         zoom={10}
@@ -499,7 +516,7 @@ export default function MapViewScreen() {
           maxZoom={19}
         />
 
-        <FitBounds positions={allPositions} />
+        <FitBounds key={fitRequest} positions={allPositions} />
         <MapController />
         <ResizeHandler />
 
@@ -533,22 +550,21 @@ export default function MapViewScreen() {
           />
         ))}
 
-        {mappable.map((item, idx) => (
-          <Marker
-            key={`${item.id}-${item._isCheckout ? 'out' : 'base'}-${idx}`}
+        {mappable.map(item => (
+          <MapItemMarker
+            key={`${item.id}-${item._isCheckout ? 'out' : 'base'}`}
             position={[item.location.latitude!, item.location.longitude!]}
-            icon={makeMapItemIcon(item.type, item.imageUrl, item._isCheckout)}
+            type={item.type} imageUrl={item.imageUrl} isCheckout={item._isCheckout}
             title={item.title}
-            alt={item.title}
           >
             <Popup className="custom-popup">
               <div className="map-popup">
-                <p className="map-popup__kicker" style={{ color: TYPE_COLORS[item.type] || 'var(--sys-blue)' }}>
-                  {new Date(item._renderDate.replace('T', ' ').replace(/-/g, '/')).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
-                  {item._isCheckout ? ' • CHECK-OUT' : ''}
+                <p className="map-popup__kicker" style={{ color: itemColors[item.type] || 'var(--sys-blue)' }}>
+                  {formatTimelineDayLabel(getDayKey(item._renderDate))}
+                  {item._isCheckout && (item.type === 'hotel' ? ' · Check-out' : ' · Return')}
                 </p>
                 <p className="map-popup__title">
-                  {item.title} {item._isCheckout ? '(Checkout)' : ''}
+                  {item.title}
                 </p>
                 {item.location.address && (
                   <p className="map-popup__address">
@@ -566,7 +582,7 @@ export default function MapViewScreen() {
                 </a>
               </div>
             </Popup>
-          </Marker>
+          </MapItemMarker>
         ))}
 
         {/* Flight Landing Markers */}
@@ -574,28 +590,7 @@ export default function MapViewScreen() {
           .filter(([id]) => mappable.some(m => m.id === id)) // Only show if parent flight is visible
           .map(([id, landing]) => {
           return (
-            <Marker
-              key={`landing-${id}`}
-              position={[landing.lat, landing.lng]}
-              icon={L.divIcon({
-                className: '',
-                html: `
-                  <div style="position:relative;width:40px;height:40px;display:flex;align-items:center;justify-content:center;">
-                    <div style="
-                      position:absolute;width:34px;height:34px;
-                      background: rgba(142, 142, 147, 0.2);
-                      backdrop-filter: blur(8px);
-                      -webkit-backdrop-filter: blur(8px);
-                      border-radius:50%;
-                      border: 1.5px solid rgba(var(--neutral-rgb), 0.5);
-                      box-shadow:0 6px 16px rgba(0,0,0,0.3);"></div>
-                    <span style="position:relative;z-index:1;font-size:16px;line-height:1;filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));">🛬</span>
-                  </div>`,
-                iconSize: [40, 40],
-                iconAnchor: [20, 20],
-                popupAnchor: [0, -20],
-              })}
-            >
+            <MapItemMarker key={`landing-${id}`} position={[landing.lat, landing.lng]} type="landing" title={landing.name}>
               <Popup className="custom-popup">
                 <div className="map-popup">
                   <p className="map-popup__kicker">
@@ -614,51 +609,48 @@ export default function MapViewScreen() {
                   </a>
                 </div>
               </Popup>
-            </Marker>
+            </MapItemMarker>
           );
         })}
       </MapContainer>
+      )}
 
       {routeStatus === 'loading' && (
         <div className="map-toast" role="status">
           <Loader size={18} className="spinning" />
-          <span>Syncing regional routes…</span>
+          <span>Calculating routes…</span>
         </div>
       )}
 
       {routeStatus === 'error' && (
         <div className="map-toast map-toast--danger" role="alert">
-          <X size={18} onClick={() => setRouteStatus('done')} style={{ cursor: 'pointer' }} />
-          <span>Route calculation failed. Check logs.</span>
+          <button aria-label="Dismiss route error" onClick={() => setRouteStatus('done')}><X size={18} /></button>
+          <span>Couldn’t load routes. Try refreshing the map.</span>
         </div>
       )}
 
-      {routeStatus === 'done' && (
+      {center && allTripDayKeys.length > 1 && (
         <div className="map-legend">
-          <div className="map-legend__title">Visibility by day</div>
-
-          {allTripDayKeys.map((key, i) => {
-            const isHidden = hiddenDayFilters.includes(key);
-            const d = new Date(`${key}T12:00:00`);
-            const label = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-            return (
-              <div
-                key={key}
-                onClick={() => toggleDayFilter(key)}
-                className={`map-legend__day${isHidden ? ' map-legend__day--hidden' : ''}`}
-              >
-                <div className="map-legend__swatch" style={{ background: DAY_PALETTE[i % DAY_PALETTE.length] }} />
-                <span>{label}</span>
-              </div>
-            );
-          })}
-
-          <div className="map-legend__divider" />
-
-          <div className="map-legend__note">
-            <div className="map-legend__dash" />
-            <span>Between Days</span>
-          </div>
+          <button type="button" className="map-legend__title" onClick={() => setLegendOpen(!legendOpen)} aria-expanded={legendOpen}>
+            <Layers size={16} />
+            {dayKeys.length === allTripDayKeys.length ? 'Map days' : `${dayKeys.length} of ${allTripDayKeys.length} days`}
+            {legendOpen ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+          </button>
+          {legendOpen && <div className="map-legend__list">
+            {dayKeys.length < allTripDayKeys.length && <button className="btn btn--ghost btn--sm" onClick={showAllDays}>Show all days</button>}
+            {allTripDayKeys.map((key, i) => {
+              const isHidden = hiddenDayFilters.includes(key);
+              return (
+                <button type="button" key={key} onClick={() => toggleDayFilter(key)} aria-pressed={!isHidden}
+                  className={`map-legend__day${isHidden ? ' map-legend__day--hidden' : ''}`}>
+                  <span className="map-legend__swatch" style={{ background: DAY_PALETTE[i % DAY_PALETTE.length] }} />
+                  <span>{formatTimelineDayLabel(key)}</span>
+                  {!isHidden && <Check size={14} />}
+                </button>
+              );
+            })}
+            <div className="map-legend__note"><span className="map-legend__dash" />Between days</div>
+          </div>}
         </div>
       )}
     </div>

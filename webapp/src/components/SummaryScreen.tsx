@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Menu, Navigation, Plane, BedDouble, MountainSnow, TrainFront, Utensils, StickyNote, CalendarClock, MapPin, Sparkles, Loader, Car, ArrowRight, Gauge, Ruler, Activity, Timer, Star } from 'lucide-react';
+import { Menu, Navigation, Plane, BedDouble, MountainSnow, TrainFront, Utensils, StickyNote, CalendarClock, MapPin, FileText, Loader, Car, ArrowRight, Gauge, Ruler, Activity, Timer, Star } from 'lucide-react';
 import { useTripStore } from '../store/useTripStore';
 import type { ItineraryItem } from '../core/models';
 import Linkified from './Linkified';
@@ -282,8 +282,8 @@ export default function SummaryScreen() {
             {/* The AI Summary Block */}
             <div className="ai-panel">
               <div className="ai-panel__heading">
-                <Sparkles size={18} />
-                <h2>AI Trip Synopsis</h2>
+                <FileText size={18} />
+                <h2>Trip overview</h2>
               </div>
 
               {currentTripAiSummary ? (
@@ -297,10 +297,10 @@ export default function SummaryScreen() {
                 </>
               ) : (
                 <div className="ai-panel__empty">
-                  <p>Generate a magical summary of this trip outline using AI.</p>
+                  <p>Use AI to write a short overview of your itinerary.</p>
                   <button onClick={handleGenerateSummary} disabled={isGenerating || items.length === 0} className="btn btn--primary">
-                    {isGenerating ? <Loader size={16} className="spinning" /> : <Sparkles size={16} />}
-                    {isGenerating ? 'Synthesizing...' : 'Generate Summary'}
+                    {isGenerating ? <Loader size={16} className="spinning" /> : <FileText size={16} />}
+                    {isGenerating ? 'Writing…' : 'Create overview'}
                   </button>
                 </div>
               )}

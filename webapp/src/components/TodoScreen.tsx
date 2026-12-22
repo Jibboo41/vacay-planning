@@ -2,6 +2,7 @@ import { Fragment, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Circle, Plus, Trash2, CheckSquare, Menu, Calendar, GripVertical, Pencil, X, Check } from 'lucide-react';
 import { useTripStore } from '../store/useTripStore';
 import type { TodoItem } from '../core/models';
+import { listBookingDeadlines } from '../core/activityBooking';
 import {
   DEFAULT_TODO_CATEGORY,
   getTodoCategoryIcon,
@@ -11,10 +12,11 @@ import {
   todoCategoryOf,
 } from '../core/todoCategories';
 import TodoCategoryPicker from './TodoCategoryPicker';
+import BookingDeadlines from './BookingDeadlines';
 import { useTodoDrag } from './useTodoDrag';
 
 export default function TodoScreen() {
-  const { todos, addTodo, updateTodo, toggleTodo, deleteTodo, reorderTodos, setSidebarOpen } = useTripStore();
+  const { items, currentTripId, todos, addTodo, updateTodo, toggleTodo, deleteTodo, reorderTodos, setSidebarOpen } = useTripStore();
   const [showAddForm, setShowAddForm] = useState(false);
   const [newTodo, setNewTodo] = useState('');
   const [newDueDate, setNewDueDate] = useState('');
@@ -26,6 +28,7 @@ export default function TodoScreen() {
   const [editNotes, setEditNotes] = useState('');
   const [editCategory, setEditCategory] = useState(DEFAULT_TODO_CATEGORY);
 
+  const deadlines = useMemo(() => listBookingDeadlines(items), [items]);
   const categoryOptions = useMemo(() => listTodoCategories(todos), [todos]);
   const groupedTodoRows = useMemo(
     () => groupTodosByCategory(todos).flatMap(group =>
@@ -93,7 +96,12 @@ export default function TodoScreen() {
         </button>
         <div className="screen-header__titles">
           <h1 className="page-title">Things to Do</h1>
-          <p className="page-subtitle">{completedCount} of {todos.length} tasks completed</p>
+          <p className="page-subtitle">
+            {todos.length > 0 && `${completedCount} of ${todos.length} done`}
+            {todos.length > 0 && deadlines.length > 0 && ' · '}
+            {deadlines.length > 0 && `${deadlines.length} to book`}
+            {!todos.length && !deadlines.length && 'No pending tasks'}
+          </p>
         </div>
       </header>
 
@@ -173,10 +181,12 @@ export default function TodoScreen() {
           </div>
         )}
 
+        <BookingDeadlines key={currentTripId} deadlines={deadlines} />
+
         {/* Todo List */}
         <div className="list-stack">
           {todos.length === 0 ? (
-            <div className="empty-state">
+            deadlines.length === 0 && <div className="empty-state">
               <div className="empty-state__icon"><CheckSquare size={26} /></div>
               <p className="empty-state__text">No tasks yet. Stay organized for your trip!</p>
             </div>

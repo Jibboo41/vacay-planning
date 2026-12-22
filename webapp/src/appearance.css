@@ -1,17 +1,22 @@
 /* Appearance tokens are shared by screens, inline styles, portals, and Leaflet. */
 :root {
   color-scheme: dark;
-  --app-background: #0f1014;
+  --app-background: #13161a;
+  --sys-bg-elevated: #20252c;
+  --sys-bg-elevated-2: #282e36;
+  --sys-bg-elevated-3: #333b47;
+  --sys-label-secondary: #b1b9c5;
+  --sys-label-tertiary: #929eaf;
   --neutral-rgb: 255, 255, 255;
-  --chrome-rgb: 15, 16, 20;
-  --panel-rgb: 28, 28, 30;
-  --elevated-rgb: 44, 44, 46;
+  --chrome-rgb: 25, 29, 34;
+  --panel-rgb: 32, 37, 44;
+  --elevated-rgb: 40, 46, 54;
   --modal-rgb: 36, 36, 38;
   --popup-rgb: 32, 33, 36;
   --sys-red-alt: #ff3b30;
   --sys-green-alt: #34c759;
-  --sys-cyan: #64d2ff;
-  --sys-indigo: #5e5ce6;
+  --sys-cyan: #7ec5d8;
+  --sys-indigo: #aaa9fb;
   --sys-yellow: #ffd60a;
   --sys-gold: #ffd700;
   --sys-pink: #ff2d55;
@@ -19,46 +24,47 @@
   --sys-sky: #0ea5e9;
   --sys-sky-alt: #32ade6;
   --sys-gray: #8e8e93;
-  --on-accent: #fff;
+  --on-accent: #0b1d35;
   --surface-inset: rgba(0, 0, 0, .25);
   --error-surface: #300;
   --day-description-bg: #1b2b42;
   --day-description-text: #c6dafa;
 
   /* Semantic surfaces: content sits on solid tonal layers, glass is reserved for floating chrome. */
-  --surface-card: rgba(var(--panel-rgb), .72);
+  --surface-card: rgba(var(--panel-rgb), .94);
   --surface-raised: rgba(var(--neutral-rgb), .07);
   --surface-raised-hover: rgba(var(--neutral-rgb), .12);
   --surface-selected: rgba(var(--neutral-rgb), .18);
   --surface-overlay: rgb(var(--elevated-rgb));
   --border-subtle: rgba(var(--neutral-rgb), .08);
   --border-strong: rgba(var(--neutral-rgb), .16);
-  --chrome-surface: rgba(var(--chrome-rgb), .78);
-  --chrome-filter: saturate(180%) blur(22px);
-  --accent-hover: #2b95ff;
-  --accent-soft: rgba(10, 132, 255, .16);
-  --accent-soft-hover: rgba(10, 132, 255, .24);
-  --accent-on-soft: #7dbcff;
+  --chrome-surface: rgba(var(--chrome-rgb), .97);
+  --chrome-filter: blur(12px);
+  --accent-hover: #86b5f4;
+  --accent-soft: rgba(96, 153, 233, .16);
+  --accent-soft-hover: rgba(96, 153, 233, .24);
+  --accent-on-soft: #94bfff;
   --danger-soft: rgba(255, 69, 58, .14);
   --danger-soft-hover: rgba(255, 69, 58, .22);
   --success-soft: rgba(48, 209, 88, .16);
   --scrim: rgba(0, 0, 0, .55);
-  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, .04);
+  --shadow-card: none;
   --shadow-overlay: 0 24px 80px rgba(0, 0, 0, .5);
 }
 
 :root[data-appearance="light"] {
   color-scheme: light;
-  --app-background: #f0f2f8;
-  --sys-bg-base: #f0f2f8;
+  --on-accent: #fff;
+  --app-background: #f5f6f8;
+  --sys-bg-base: #f5f6f8;
   --sys-bg-elevated: #fff;
   --sys-bg-elevated-2: #f5f6fa;
   --sys-bg-elevated-3: #e8ecf3;
   --sys-label-primary: #19202d;
-  --sys-label-secondary: #596579;
+  --sys-label-secondary: #535f71;
   --sys-label-tertiary: #727d90;
-  --sys-separator: #dce0e9;
-  --sys-blue: #0667c9;
+  --sys-separator: #dfe3e8;
+  --sys-blue: #215da7;
   --sys-red: #c9302b;
   --sys-red-alt: #c52c22;
   --sys-green: #08774b;
@@ -81,8 +87,8 @@
   --modal-rgb: 255, 255, 255;
   --popup-rgb: 255, 255, 255;
   --glass-bg: #fff;
-  --glass-bg-light: #f0f2f8;
-  --glass-border: #dce0e9;
+  --glass-bg-light: #f5f6f8;
+  --glass-border: #dfe3e8;
   --glass-blur: none;
   --surface-inset: #e8ecf3;
   --error-surface: #fff0ef;
@@ -97,15 +103,15 @@
   --border-strong: #c7cedb;
   --chrome-surface: #fff;
   --chrome-filter: none;
-  --accent-hover: #0559ad;
-  --accent-soft: #e6effb;
-  --accent-soft-hover: #d9e8fb;
+  --accent-hover: #174b89;
+  --accent-soft: #e9f0fa;
+  --accent-soft-hover: #dde9f7;
   --accent-on-soft: var(--sys-blue);
   --danger-soft: #fdecea;
   --danger-soft-hover: #fbdcd9;
   --success-soft: #e2f3ea;
   --scrim: rgba(25, 32, 45, .34);
-  --shadow-card: 0 1px 2px rgba(25, 32, 45, .04), 0 3px 12px rgba(25, 32, 45, .04);
+  --shadow-card: 0 1px 2px rgba(25, 32, 45, .035);
   --shadow-overlay: 0 16px 60px rgba(25, 32, 45, .16);
 }
 
@@ -155,11 +161,11 @@ input::placeholder, textarea::placeholder { color: var(--sys-label-tertiary); op
 .appearance-option__sample span { display: block; height: 13px; border-radius: 4px; border-left: 3px solid #588cda; }
 .appearance-option--dark .appearance-option__sample { background: #101219; }
 .appearance-option--dark .appearance-option__sample span { background: #30343f; }
-.appearance-option--light .appearance-option__sample { background: #f0f2f8; border: 1px solid #dce0e9; }
+.appearance-option--light .appearance-option__sample { background: #f5f6f8; border: 1px solid #dfe3e8; }
 .appearance-option--light .appearance-option__sample span { background: #fff; }
 
 .item-thumbnail { display: flex; justify-content: center; align-items: center; width: 44px; height: 44px; border-radius: var(--radius-md); margin-right: 12px; flex-shrink: 0; overflow: hidden; padding: 0; }
-.item-thumbnail--photo { width: 72px; height: 72px; }
+.item-thumbnail--photo { width: 64px; height: 64px; }
 .item-thumbnail img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .item-image-field { padding-bottom: 18px; border-bottom: 1px solid var(--sys-separator); }
 .item-image-field__body { display: flex; gap: 16px; align-items: center; margin: 6px 0 8px; }
@@ -174,14 +180,22 @@ input::placeholder, textarea::placeholder { color: var(--sys-label-tertiary); op
 .field-hint, .field-optional { font-size: 12px; color: var(--sys-label-secondary); }
 .field-error { color: var(--sys-red); font-size: 13px; padding: 8px 0; overflow-wrap: anywhere; }
 
-.day-description { margin: 2px var(--page-gutter) 12px; }
-.day-description--filled { padding: 12px 14px; border-radius: var(--radius-lg); background: var(--day-description-bg); }
-.day-description__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.day-description__heading span, .day-description__heading button, .day-description__add { display: inline-flex; align-items: center; gap: 7px; color: var(--sys-blue); font-size: 12px; }
-.day-description__heading span { font-weight: 700; }
-.day-description__heading button { padding: 4px; }
-.day-description > p { color: var(--day-description-text); font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
-.day-description__add { padding: 6px 0; }
+.day-description { margin: 0 var(--page-gutter) 8px; }
+.day-description--filled { padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-card); border: 1px solid var(--border-subtle); }
+.day-description__summary { display: flex; align-items: flex-start; gap: 6px; }
+.day-description__summary button, .day-description__add {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--sys-label-secondary);
+  font-size: 13px;
+  border-radius: var(--radius-xs);
+  min-height: 30px;
+}
+.day-description__summary button { padding: 7px; flex-shrink: 0; }
+.day-description__summary button:hover, .day-description__add:hover { color: var(--accent-on-soft); background: var(--surface-raised); }
+.day-description__summary p { padding-top: 4px; color: var(--sys-label-secondary); font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.day-description__add { padding: 0 4px; margin-left: -4px; }
 .day-description textarea { margin-top: 8px; resize: vertical; min-height: 90px; }
 .day-description__actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
 .day-description__actions > span { margin-right: auto; }
@@ -208,10 +222,12 @@ input::placeholder, textarea::placeholder { color: var(--sys-label-tertiary); op
 .activity-booking-timing strong { color: var(--sys-label-primary); font-weight: 700; }
 .booking-deadline { display: block; }
 .activity-booking-timing > a { color: var(--sys-blue); display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--sys-separator); }
+@container (max-width: 450px) {
+  .booking-lead-time { display: none; }
+  .travel-card .item-thumbnail { width: 36px; height: 36px; margin-right: 10px; }
+  .travel-card .item-thumbnail--photo { width: 48px; height: 48px; }
+}
 @media (max-width: 500px) {
-  .day-section-label { font-size: 20px; }
-  .day-description { margin-left: 16px; margin-right: 16px; }
-  .item-thumbnail--photo { width: 60px; height: 60px; }
   .item-image-field__body { gap: 12px; }
 }
 @media (min-width: 700px) {
@@ -219,5 +235,5 @@ input::placeholder, textarea::placeholder { color: var(--sys-label-tertiary); op
   .modal-sheet { max-width: 680px; border-radius: 24px; max-height: 90dvh; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .blob { animation: none !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
