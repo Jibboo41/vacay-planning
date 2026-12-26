@@ -51,6 +51,8 @@ export interface ItineraryItem {
   endDate?: string;
   title: string;
   description?: string;
+  /** Shown in full even when the timeline item is collapsed. */
+  importantNotes?: string;
   /** Optional image displayed instead of the timeline category icon. */
   imageUrl?: string;
   confirmationNumber?: string;

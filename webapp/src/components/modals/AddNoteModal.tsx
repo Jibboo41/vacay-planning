@@ -1,20 +1,23 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import ImportantNotesField from '../ImportantNotesField';
 
 interface AddNoteModalProps {
   activeDayKey: string;
   onClose: () => void;
-  onAdd: (dayKey: string, title: string, content: string) => void;
+  onAdd: (dayKey: string, title: string, content: string, importantNotes?: string) => void;
 }
 
 export default function AddNoteModal({ activeDayKey, onClose, onAdd }: AddNoteModalProps) {
   const [date, setDate] = useState(activeDayKey);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
+  const [importantNotes, setImportantNotes] = useState('');
+  const canSave = !!date && !!(title.trim() || content.trim() || importantNotes.trim());
 
   const handleSave = () => {
-    if (!content.trim() && !title.trim()) return;
-    onAdd(date, title, content);
+    if (!canSave) return;
+    onAdd(date, title, content, importantNotes.trim() || undefined);
     onClose();
   };
 
@@ -54,16 +57,17 @@ export default function AddNoteModal({ activeDayKey, onClose, onAdd }: AddNoteMo
               placeholder="Write anything…"
               value={content}
               onChange={e => setContent(e.target.value)}
-              rows={6}
+              rows={4}
             />
           </div>
+          <ImportantNotesField value={importantNotes} onChange={setImportantNotes} />
         </div>
 
         {/* Save */}
         <div className="modal-footer modal-footer--safe">
           <button
             onClick={handleSave}
-            disabled={!date || (!content.trim() && !title.trim())}
+            disabled={!canSave}
             className="btn btn--primary btn--lg"
           >
             Add Note

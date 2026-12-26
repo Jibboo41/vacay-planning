@@ -88,10 +88,10 @@ export default function GlobalControls() {
 
       {addVisible && <AddItineraryModal onClose={() => setAddVisible(false)} onAdd={addItem} />}
 
-      {addNoteVisible && <AddNoteModal activeDayKey={getActiveDayKey()} onClose={() => setAddNoteVisible(false)} onAdd={(dayKey, title, content) => {
+      {addNoteVisible && <AddNoteModal activeDayKey={getActiveDayKey()} onClose={() => setAddNoteVisible(false)} onAdd={(dayKey, title, content, importantNotes) => {
           const note: ItineraryItem = {
             id: `note-${Date.now()}`,
-            type: 'note', title: title.trim() || 'Note', description: content,
+            type: 'note', title: title.trim() || 'Note', description: content, importantNotes,
             startDate: dayKey,
             location: { name: '', address: '', latitude: null, longitude: null },
           };

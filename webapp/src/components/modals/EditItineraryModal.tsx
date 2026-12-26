@@ -3,6 +3,7 @@ import { X, Save, Download, Loader, Utensils } from 'lucide-react';
 import type { ActivityBooking, ItineraryItem } from '../../core/models';
 import { parseAllTrailsUrl } from '../../data/api';
 import ItemImageField from '../ItemImageField';
+import ImportantNotesField from '../ImportantNotesField';
 import { uploadItemImage } from '../../data/itemImages';
 import { validateImageUrl } from '../../core/timelineDetails';
 import { useTripStore } from '../../store/useTripStore';
@@ -47,6 +48,7 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
   const [endDate, setEndDate]       = useState(initEndDate);
   const [endTime, setEndTime]       = useState(initEndTime);
   const [confirmationNumber, setConfirmationNumber] = useState(item.confirmationNumber ?? '');
+  const [importantNotes, setImportantNotes] = useState(item.importantNotes ?? '');
   const [locationName, setLocationName] = useState(item.location.name);
   const [address, setAddress]       = useState(item.location.address);
   const [lat, setLat]               = useState(item.location.latitude);
@@ -130,6 +132,7 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
       startDate: startDateString,
       endDate: endDateString,
       confirmationNumber: confirmationNumber || undefined,
+      importantNotes: importantNotes.trim() || undefined,
       description: description || undefined,
       location: {
         ...item.location,
@@ -286,6 +289,7 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
                 type="time" ref={startTime} defaultValue={initTime} />
             </div>}
           </div>
+          <ImportantNotesField value={importantNotes} onChange={setImportantNotes} />
           {supportsActivityBooking(type) && <ActivityBookingFields value={activityBooking} startDate={date || item.startDate} onChange={setActivityBooking} />}
           {type === 'note' ? (
             <div className="edit-field-group" style={{ marginBottom: 0 }}>

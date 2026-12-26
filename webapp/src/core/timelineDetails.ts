@@ -91,7 +91,7 @@ export function searchTimeline(groups: DayGroup[], descriptions: Record<string, 
     const plan = descriptions[dateKey];
     if (plan && match(plan, label, dateKey)) matches.push({ dateKey, label, title: plan });
     for (const item of items) {
-      if (match(item.title, item.type, item.location.name, item.location.address, item.description, item.confirmationNumber, label, dateKey)) {
+      if (match(item.title, item.type, item.location.name, item.location.address, item.description, item.importantNotes, item.confirmationNumber, label, dateKey)) {
         matches.push({ dateKey, label, title: item.title, entryId: timelineEntryId(item) });
       }
     }

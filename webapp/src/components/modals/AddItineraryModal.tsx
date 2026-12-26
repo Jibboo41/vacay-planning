@@ -5,6 +5,7 @@ import { parseItinerary } from '../../data/api';
 import { useTripStore } from '../../store/useTripStore';
 import { explicitSourceDates, normalizeParsedDate } from '../../core/parsedDates';
 import { isDayKey } from '../../core/timelineDetails';
+import ImportantNotesField from '../ImportantNotesField';
 
 interface AddItineraryModalProps {
   onClose: () => void;
@@ -81,6 +82,9 @@ export default function AddItineraryModal({ onClose, onAdd }: AddItineraryModalP
                 <span className="edit-field-label">{field === 'startDate' ? 'Start date and time' : 'End date and time'}</span>
                 <input className="edit-field-input" type="datetime-local" value={(item[field] || '').slice(0, 16)} onChange={event => setParsedItems(current => current?.map((entry, i) => i === index ? { ...entry, [field]: event.target.value ? `${event.target.value}:00` : '' } : entry) || null)} />
               </label>)}
+              <ImportantNotesField value={item.importantNotes ?? ''} onChange={importantNotes =>
+                setParsedItems(current => current?.map((entry, i) => i === index ? { ...entry, importantNotes } : entry) ?? null)
+              } />
             </div>)}
           </div>
           {error && <p className="field-error" role="alert">{error}</p>}
@@ -88,7 +92,8 @@ export default function AddItineraryModal({ onClose, onAdd }: AddItineraryModalP
             <button type="button" className="btn btn--lg" onClick={() => { setParsedItems(null); setError(null); }}>Back</button>
             <button type="button" className="btn btn--primary btn--lg" style={{ flex: 2 }} onClick={() => {
               if (parsedItems.some(item => !item.startDate || !isDayKey(item.startDate.slice(0, 10)) || Number.isNaN(new Date(item.startDate).getTime()) || (item.endDate && (!isDayKey(item.endDate.slice(0, 10)) || Number.isNaN(new Date(item.endDate).getTime()) || item.endDate < item.startDate)))) { setError('Check that each start date is valid and each end is after its start.'); return; }
-              parsedItems.forEach(item => onAdd(item)); onClose();
+              parsedItems.forEach(item => onAdd({ ...item, importantNotes: item.importantNotes?.trim() || undefined }));
+              onClose();
             }}>Add items</button>
           </div>
         </> : <>

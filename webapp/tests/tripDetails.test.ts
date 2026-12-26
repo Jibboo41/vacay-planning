@@ -93,6 +93,17 @@ describe('item image saves', () => {
 });
 
 describe('timeline editing', () => {
+  it('saves and clears important notes independently of the description and booking status', async () => {
+    const details = { description: 'Meet by the river.', activityBooking: { status: 'not-booked' as const } };
+    const importantNotes = 'Free, but needs to be booked!\nBring ID.';
+    const { updateItem } = useTripStore.getState();
+    expect(await updateItem(item.id, { ...details, importantNotes })).toBe(true);
+    expect(sdk.updateDoc.mock.calls[0][1].items[0]).toEqual({ ...item, ...details, importantNotes });
+    expect(await updateItem(item.id, { importantNotes: undefined })).toBe(true);
+    expect(sdk.updateDoc.mock.calls[1][1].items[0]).toEqual({ ...item, ...details });
+    expect(sdk.updateDoc.mock.calls[1][1].items[0]).not.toHaveProperty('importantNotes');
+  });
+
   it('saves a completed manual entry with the selected date and optional dining time', async () => {
     const refresh = vi.spyOn(useTripStore.getState(), 'refreshWeather').mockResolvedValue(undefined);
     try {

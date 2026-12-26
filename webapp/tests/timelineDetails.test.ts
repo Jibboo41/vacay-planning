@@ -80,4 +80,10 @@ describe('timeline navigation', () => {
     expect(hasCoordinates(hotel)).toBe(true);
     expect(hasCoordinates({ ...hotel, location: { ...hotel.location, longitude: null } })).toBe(false);
   });
+
+  it('finds important notes on both dates of a stay without matching unrelated items', () => {
+    const stay = { ...hotel, importantNotes: 'Use the side entrance.\nBring your passport.' };
+    const timeline = groupTimeline([stay, dinner], {}, ['hotel', 'food']);
+    expect(searchTimeline(timeline, {}, 'PASSPORT entrance').map(hit => hit.entryId)).toEqual(['hotel', 'hotel-checkout']);
+  });
 });

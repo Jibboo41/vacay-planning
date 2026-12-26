@@ -33,6 +33,18 @@ const deadlineItems: ItineraryItem[] = [
   { ...londonActivity, id: 'river', title: 'Thames evening cruise', startDate: '2027-07-04T19:00:00', activityBooking: { status: 'not-booked', bookBy: '2027-06-30', url: 'https://example.com/cruise' } },
 ];
 const deadlinesInitial = [{ ...bookingInitial[0], id: 'preview-deadlines', items: deadlineItems, todos: [] }];
+const importantNotesInitial = [{ ...bookingInitial[0], id: 'preview-important-notes', items: [
+  {
+    ...bookingItems[0],
+    imageUrl: '/tests/fixtures/paris-thumbnail.jpg',
+    title: 'Evening along the Seine',
+    location: { ...location, name: 'Pont Neuf', address: 'Pont Neuf, Île de la Cité, 75001 Paris, France' },
+    description: 'Meet the guide by the river.',
+    importantNotes: 'Free, but needs to be booked!',
+    activityBooking: bookingItems[2].activityBooking,
+  },
+  { ...items[3], startDate: '2027-07-03T10:00:00' },
+], title: 'Paris weekend' }];
 const mapInitial = [{ ...initial[0], id: 'preview-map', title: 'Paris map and transit preview', items: [
   items[0],
   { ...items[2], imageUrl: '/tests/fixtures/paris-thumbnail.jpg', location: { ...location, name: 'Seine riverbanks', latitude: 48.8584, longitude: 2.2945 } },
@@ -41,7 +53,7 @@ const mapInitial = [{ ...initial[0], id: 'preview-map', title: 'Paris map and tr
   { id: 'train', type: 'transit', title: 'Train to Paris', startDate: '2026-10-17T12:00:00', cost: 150, paidAmount: 50, location: { ...location, name: 'Gare du Nord', latitude: 48.8809, longitude: 2.3553 } },
 ] }];
 const scenario = new URLSearchParams(window.location.search).get('scenario');
-const scenarios = new Map<string, PreviewTrip[]>([['booking', bookingInitial], ['deadlines', deadlinesInitial], ['map', mapInitial]]);
+const scenarios = new Map<string, PreviewTrip[]>([['booking', bookingInitial], ['deadlines', deadlinesInitial], ['map', mapInitial], ['important-notes', importantNotesInitial]]);
 const fixture = scenario && scenarios.get(scenario);
 const storageKey = fixture ? `vacay_preview_${scenario}_trips` : 'vacay_preview_trips';
 let trips: PreviewTrip[] = JSON.parse(localStorage.getItem(storageKey) || 'null') || fixture || initial;
