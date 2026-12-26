@@ -33,6 +33,22 @@ const deadlineItems: ItineraryItem[] = [
   { ...londonActivity, id: 'river', title: 'Thames evening cruise', startDate: '2027-07-04T19:00:00', activityBooking: { status: 'not-booked', bookBy: '2027-06-30', url: 'https://example.com/cruise' } },
 ];
 const deadlinesInitial = [{ ...bookingInitial[0], id: 'preview-deadlines', items: deadlineItems, todos: [] }];
+const calendarInitial = [{ ...bookingInitial[0], id: 'preview-calendar', title: 'London & Paris', items: [
+  { ...items[0], title: 'Flight to London', startDate: '2027-07-02T08:00:00', endDate: '2027-07-02T10:30:00' },
+  { ...items[1], title: 'The Bloomsbury', startDate: '2027-07-02T15:00:00', endDate: '2027-07-05T11:00:00' },
+  { ...bookingItems[0], importantNotes: 'Pick up tickets at the box office.' },
+  bookingItems[1], bookingItems[2],
+  { ...londonActivity, id: 'note', type: 'note', title: 'Buy an Oyster card', startDate: '2027-07-02' },
+  { ...londonActivity, id: 'market', type: 'food', title: 'Lunch at Borough Market', startDate: '2027-07-03T12:00:00', endDate: '2027-07-03T13:00:00' },
+  { ...londonActivity, id: 'westminster', title: 'Westminster Abbey', startDate: '2027-07-04T09:30:00' },
+  { ...londonActivity, id: 'tea', type: 'food', title: 'Afternoon tea', startDate: '2027-07-04T15:00:00' },
+  { ...londonActivity, id: 'train', type: 'transit', title: 'Eurostar to Paris', startDate: '2027-07-05T12:30:00', endDate: '2027-07-05T15:40:00' },
+  { ...items[2], startDate: '2027-07-05T18:00:00' },
+  { ...items[3], startDate: '2027-07-06T10:00:00' },
+  { ...items[2], id: 'cruise', title: 'Evening cruise', startDate: '2027-07-06T22:30:00' },
+  { ...items[2], id: 'garden', title: 'Luxembourg Gardens', startDate: '2027-07-07T12:00:00' },
+  { ...items[0], id: 'home', title: 'Fly home', startDate: '2027-07-09T11:15:00', endDate: '2027-07-09T18:25:00' },
+], dayDescriptions: { '2027-07-02': 'Arrive in London and get settled.', '2027-07-05': 'Travel to Paris by train.' } }];
 const importantNotesInitial = [{ ...bookingInitial[0], id: 'preview-important-notes', items: [
   {
     ...bookingItems[0],
@@ -53,7 +69,7 @@ const mapInitial = [{ ...initial[0], id: 'preview-map', title: 'Paris map and tr
   { id: 'train', type: 'transit', title: 'Train to Paris', startDate: '2026-10-17T12:00:00', cost: 150, paidAmount: 50, location: { ...location, name: 'Gare du Nord', latitude: 48.8809, longitude: 2.3553 } },
 ] }];
 const scenario = new URLSearchParams(window.location.search).get('scenario');
-const scenarios = new Map<string, PreviewTrip[]>([['booking', bookingInitial], ['deadlines', deadlinesInitial], ['map', mapInitial], ['important-notes', importantNotesInitial]]);
+const scenarios = new Map<string, PreviewTrip[]>([['booking', bookingInitial], ['deadlines', deadlinesInitial], ['map', mapInitial], ['important-notes', importantNotesInitial], ['calendar', calendarInitial]]);
 const fixture = scenario && scenarios.get(scenario);
 const storageKey = fixture ? `vacay_preview_${scenario}_trips` : 'vacay_preview_trips';
 let trips: PreviewTrip[] = JSON.parse(localStorage.getItem(storageKey) || 'null') || fixture || initial;
@@ -77,8 +93,12 @@ export const doc = (_db: unknown, _name: string, id: string) => ({ id });
 export class FieldPath { segments: string[]; constructor(...segments: string[]) { this.segments = segments; } }
 const DELETE = Symbol('delete');
 export const deleteField = () => DELETE;
+let failNextSave = new URLSearchParams(window.location.search).has('failNextSave');
 export const updateDoc = async (reference: { id: string }, patch: FieldPath | Record<string, unknown>, value?: unknown) => {
-  if (localStorage.getItem('vacay_preview_fail_saves') === 'true') throw new Error('Preview: simulated save failure');
+  if (failNextSave || localStorage.getItem('vacay_preview_fail_saves') === 'true') {
+    failNextSave = false;
+    throw new Error('Preview: simulated save failure');
+  }
   trips = trips.map(trip => {
     if (trip.id !== reference.id) return trip;
     if (!(patch instanceof FieldPath)) return { ...trip, ...patch };

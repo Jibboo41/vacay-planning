@@ -6,7 +6,9 @@
 
 ## 🌟 Key Features
 
-### Timeline photos, day plans, and appearance
+### Calendar, timeline notes, photos, and appearance
+- Open **Calendar** from the timeline header, desktop sidebar, or **More** on mobile. Choose **Day**, **3 days**, or **Week** and select a date to use it for new items. Click an event to edit it. Untimed items appear under **Any time**. Timed items without an end time get a 2½-hour estimate in this view only.
+- Choose **Add important note** on any timeline card or use the pencil on an existing note. Save with **Save note** or Ctrl/⌘ + Enter. Escape cancels the edit. Clear the text and choose **Remove note** to delete it.
 - **Timeline photos**: Click an item's icon or open Edit Details to choose a photo or paste an HTTPS image URL. Choose **Use category icon** to remove it. Unavailable images fall back to the category icon.
 - **Day descriptions**: Add a short overview above each day's activities. Plans are saved by calendar date, stay visible when categories are filtered, and are included in the Summary and Excel export. Empty days between trip stops can have plans too.
 - **Dark / Light**: Choose under **Settings → Appearance**. Dark uses quiet tonal surfaces over a soft wash of the selected theme's colors; Light uses simple white surfaces, restrained blue accents, and readable dark text throughout the app. The choice is remembered on this device.

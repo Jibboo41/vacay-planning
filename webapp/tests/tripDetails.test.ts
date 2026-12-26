@@ -93,6 +93,19 @@ describe('item image saves', () => {
 });
 
 describe('timeline editing', () => {
+  it('restores the original item when an inline note fails and allows the same edit to be retried', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { updateItem } = useTripStore.getState();
+      const change = { importantNotes: 'Collect tickets at the door.' };
+      sdk.updateDoc.mockRejectedValueOnce(new Error('Offline'));
+      expect(await updateItem(item.id, change)).toBe(false);
+      expect(useTripStore.getState().items).toEqual([item]);
+      expect(await updateItem(item.id, change)).toBe(true);
+      expect(useTripStore.getState().items).toEqual([{ ...item, ...change }]);
+    } finally { log.mockRestore(); }
+  });
+
   it('saves and clears important notes independently of the description and booking status', async () => {
     const details = { description: 'Meet by the river.', activityBooking: { status: 'not-booked' as const } };
     const importantNotes = 'Free, but needs to be booked!\nBring ID.';

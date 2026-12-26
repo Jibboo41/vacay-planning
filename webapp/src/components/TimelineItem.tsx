@@ -1,12 +1,13 @@
 import ItemThumbnail from './ItemThumbnail';
 import React, { useState, useEffect } from 'react';
-import { GripVertical, ChevronDown, ChevronUp, Hash, DollarSign, CreditCard, Trash2, Globe, Star, Copy, Check, ExternalLink, Mountain, MoveHorizontal, Timer, MapPin, Pin } from 'lucide-react';
+import { GripVertical, ChevronDown, ChevronUp, Hash, DollarSign, CreditCard, Trash2, Globe, Star, Copy, Check, ExternalLink, Mountain, MoveHorizontal, Timer, MapPin } from 'lucide-react';
 import { itemIcons, itemColors } from './itineraryIcons';
 import { formatTimelineDayLabel, hasCoordinates, timelineDayKey as getDayKey } from '../core/timelineDetails';
 import { useNavigate } from 'react-router-dom';
 import { useTripStore } from '../store/useTripStore';
 import type { ItineraryItem } from '../core/models';
 import Linkified from './Linkified';
+import TimelineImportantNotes from './TimelineImportantNotes';
 import { ActivityBookingBadge, ActivityBookingTiming } from './ActivityBookingBadge';
 import { supportsActivityBooking } from '../core/activityBooking';
 
@@ -168,12 +169,7 @@ export default function TimelineItem({ item, onPress, onGripTouchStart, isChecko
         </div>
       </div>
 
-      {item.importantNotes?.trim() && (
-        <div className="travel-card__important" role="note" aria-label="Important notes">
-          <Pin size={16} aria-hidden="true" />
-          <p><Linkified text={item.importantNotes} /></p>
-        </div>
-      )}
+      <TimelineImportantNotes item={item} />
       {supportsActivityBooking(item.type) && <ActivityBookingTiming item={item} />}
 
       {isExpanded && (

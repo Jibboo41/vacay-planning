@@ -191,6 +191,7 @@ select { font-family: inherit; }
   font-weight: 500;
 }
 .timeline-find:hover, .timeline-results button:hover { background: var(--surface-raised-hover); }
+.timeline-calendar-link { text-decoration: none; }
 .timeline-find kbd {
   font: inherit;
   font-size: 11px;
@@ -473,6 +474,7 @@ select { font-family: inherit; }
 }
 .travel-card__important {
   display: flex;
+  cursor: default;
   align-items: flex-start;
   gap: 8px;
   margin-top: 10px;
@@ -485,7 +487,24 @@ select { font-family: inherit; }
   line-height: 1.45;
 }
 .travel-card__important > svg { flex-shrink: 0; margin-top: 2px; color: var(--sys-orange); }
-.travel-card__important p { min-width: 0; overflow-wrap: anywhere; user-select: text; }
+.travel-card__important p { flex: 1; min-width: 0; overflow-wrap: anywhere; user-select: text; }
+.travel-card__important .icon-btn { margin: -8px -8px -8px 0; color: var(--sys-orange); }
+.travel-card__add-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin: 6px 0 -6px -5px;
+  padding: 0 6px;
+  border-radius: var(--radius-xs);
+  color: var(--sys-label-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+.travel-card__add-note:hover { background: var(--surface-raised); color: var(--sys-orange); }
+.travel-card__note-editor { cursor: default; margin-top: 12px; }
+.travel-card__note-editor .edit-field-group { margin-bottom: 8px; }
+.travel-card__note-actions { display: flex; gap: 6px; justify-content: flex-end; }
 @container (max-width: 450px) {
   .travel-card { padding: 12px 7px 12px 11px; }
   .travel-card__body { align-items: flex-start; }

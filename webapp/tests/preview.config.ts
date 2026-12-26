@@ -10,7 +10,7 @@ export default defineConfig({
     name: 'preview-routes',
     configureServer(server) {
       server.middlewares.use((request, _response, next) => {
-        if (/^\/(timeline|map|summary|todo|costs|weather|notes|packing|cards|trips|debug|login)?(?:\?.*)?$/.test(request.url || '')) request.url = '/tests/preview.html';
+        if (/^\/(timeline|calendar|map|summary|todo|costs|weather|notes|packing|cards|trips|debug|login)?(?:\?.*)?$/.test(request.url || '')) request.url = '/tests/preview.html';
         next();
       });
     },

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { Map, RefreshCw, CalendarPlus, ArrowUp, ArrowDown } from 'lucide-react';
+import { Map, RefreshCw, CalendarPlus, CalendarDays, ArrowUp, ArrowDown } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useTripStore } from '../store/useTripStore';
 import TimelineItem from './TimelineItem';
 import TimelineSearch from './TimelineSearch';
@@ -46,6 +47,10 @@ function DraggableCard({
       data-drag-id={dragId}
       tabIndex={-1}
       draggable={true}
+      onMouseDownCapture={event => {
+        // Allow selecting text in a note without starting a card drag.
+        event.currentTarget.draggable = !(event.target as Element).closest('textarea, [role="note"]');
+      }}
       onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; onDragStart(dragId); }}
       onDragEnter={e => { e.preventDefault(); onDragEnter(dragId); }}
       onDragOver={e => e.preventDefault()}
@@ -98,6 +103,7 @@ export default function TimelineScreen({ title }: TimelineScreenProps = {}) {
   const pillRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const pillBarRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
+  const initialDay = useRef(activeDayKey);
   const touchRef = useRef<{
     draggingId: string | null;
     dropTargetId: string | null;
@@ -178,6 +184,14 @@ export default function TimelineScreen({ title }: TimelineScreenProps = {}) {
   // Measure against the actual sticky header, including the phone's safe area.
   useEffect(() => {
     const container = getScrollContainer();
+    // On return from the calendar, keep the selected day in view.
+    const initialHeading = dayRefs.current[initialDay.current];
+    if (initialHeading && headerRef.current) {
+      const top = initialHeading.getBoundingClientRect().top - headerRef.current.getBoundingClientRect().bottom;
+      container.scrollBy({ top, behavior: 'instant' });
+      scrollLock.current = window.setTimeout(() => { scrollLock.current = undefined; }, 300);
+    }
+    initialDay.current = '';
     let frame = 0;
     function updateDay() {
       frame = 0;
@@ -368,6 +382,9 @@ export default function TimelineScreen({ title }: TimelineScreenProps = {}) {
           <h1 className="page-title screen-header__titles">
             {title || currentTrip?.title || 'Itinerary'}
           </h1>
+          <Link className="timeline-find timeline-calendar-link" to="/calendar" title="Calendar view" aria-label="Calendar view">
+            <CalendarDays size={17} /><span>Calendar</span>
+          </Link>
           {dayGroups.length > 0 && <TimelineSearch key={currentTripId} groups={dayGroups} descriptions={dayDescriptions} onSelect={scrollToDay} />}
         </div>
 

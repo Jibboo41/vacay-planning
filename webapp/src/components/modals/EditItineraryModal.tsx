@@ -86,7 +86,7 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
     ''
   );
 
-  const [suggestions, setSuggestions] = useState<any[]>([]);
+  const [suggestions, setSuggestions] = useState<{ name?: string; display_name: string; lat: string; lon: string }[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
@@ -101,7 +101,7 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
         const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(address)}&format=json&limit=4`);
         const data = await res.json();
         setSuggestions(data);
-      } catch (e) {}
+      } catch { setSuggestions([]); }
       setIsSearching(false);
     }, 1000);
     return () => clearTimeout(t);
@@ -122,7 +122,7 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
     if (useTripStore.getState().currentTripId !== editingTripId) throw new Error('The active trip changed. Reopen this item to edit it.');
     const time = startTime.current?.value ?? initTime;
     const startDateString = time ? `${date}T${time}:00` : date;
-    const endDateString = type === 'food' ? undefined : endDate ? (endTime ? `${endDate}T${endTime}:00` : endDate) : undefined;
+    const endDateString = endDate ? (endTime ? `${endDate}T${endTime}:00` : endDate) : undefined;
 
     const saved = await onSave(item.id, {
       title: title.trim(),
@@ -206,7 +206,7 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
           setTitle(`Hike at ${hikeData.title}`);
         }
       }
-      if (hikeData.difficulty) setHikeDiff(hikeData.difficulty as any);
+      if (hikeData.difficulty) setHikeDiff(hikeData.difficulty as typeof hikeDiff);
       if (hikeData.distance) setHikeDist(hikeData.distance);
       if (hikeData.elevation) setHikeElev(hikeData.elevation);
       if (hikeData.duration) setHikeDur(hikeData.duration);
@@ -331,45 +331,48 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
               </div>
 
               {/* End Date & Time */}
-              {type !== 'food' && (
-                <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-                  <div className="edit-field-group" style={{ flex: '0 0 auto' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                      <label className="edit-field-label" style={{ margin: 0 }}>{type === 'flight' ? 'Landing Date (opt)' : 'End Date (opt)'}</label>
-                      {endDate && <button onClick={() => setEndDate('')} className="link-button">Clear</button>}
-                    </div>
+              <div className="item-editor-dates">
+                <div className="edit-field-group">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                    <label htmlFor="item-end-date" className="edit-field-label" style={{ margin: 0 }}>{type === 'flight' ? 'Landing Date (opt)' : 'End Date (opt)'}</label>
+                    {endDate && <button onClick={() => { setEndDate(''); setEndTime(''); }} className="link-button">Clear</button>}
+                  </div>
                   <input
+                    id="item-end-date"
                     className="edit-field-input"
-                    style={{ width: 'auto', minWidth: '150px' }}
                     type="date"
                     value={endDate}
                     onFocus={() => { if (!endDate && date) setEndDate(date); }}
-                    onChange={e => setEndDate(e.target.value)}
+                    onChange={e => {
+                      setEndDate(e.target.value);
+                      if (!e.target.value) setEndTime('');
+                    }}
                   />
                 </div>
 
-                <div className="edit-field-group" style={{ flex: '0 0 auto' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                      <label className="edit-field-label" style={{ margin: 0 }}>{type === 'flight' ? 'Landing Time' : 'End Time'}</label>
-                      {endTime && <button onClick={() => setEndTime('')} className="link-button">Clear</button>}
-                    </div>
+                <div className="edit-field-group">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                    <label htmlFor="item-end-time" className="edit-field-label" style={{ margin: 0 }}>{type === 'flight' ? 'Landing Time' : 'End Time'}</label>
+                    {endTime && <button onClick={() => setEndTime('')} className="link-button">Clear</button>}
+                  </div>
                   <input
+                    id="item-end-time"
                     className="edit-field-input"
-                    style={{ width: 'auto', minWidth: '130px' }}
                     type="time"
                     value={endTime}
-                    onFocus={() => { if (!endTime && startTime.current?.value) setEndTime(startTime.current.value); }}
-                    onChange={e => setEndTime(e.target.value)}
+                    onChange={e => {
+                      if (e.target.value && !endDate) setEndDate(date);
+                      setEndTime(e.target.value);
+                    }}
                   />
                 </div>
               </div>
-              )}
 
               {/* Conditional Food Details */}
               {type === 'food' && (
                 <div className="edit-field-group">
                   <label className="edit-field-label">Meal</label>
-                  <select className="edit-field-input" value={foodMeal} onChange={e => setFoodMeal(e.target.value as any)}>
+                  <select className="edit-field-input" value={foodMeal} onChange={e => setFoodMeal(e.target.value as typeof foodMeal)}>
                     <option value="Breakfast">Breakfast</option>
                     <option value="Lunch">Lunch</option>
                     <option value="Dinner">Dinner</option>
@@ -526,7 +529,7 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
                   
                   <div className="edit-field-group">
                     <label className="edit-field-label">Difficulty</label>
-                    <select className="edit-field-input" value={hikeDiff} onChange={e => setHikeDiff(e.target.value as any)}>
+                    <select className="edit-field-input" value={hikeDiff} onChange={e => setHikeDiff(e.target.value as typeof hikeDiff)}>
                       <option value="Easy">Easy</option>
                       <option value="Moderate">Moderate</option>
                       <option value="Hard">Hard</option>

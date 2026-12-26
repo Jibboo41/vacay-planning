@@ -1,6 +1,7 @@
 import {
   BookOpen,
-  Calendar,
+  CalendarDays,
+  ListTree,
   CheckSquare,
   Plus,
   CloudSun,
@@ -14,6 +15,7 @@ import {
 
 export type AppRouteKey =
   | 'timeline'
+  | 'calendar'
   | 'map'
   | 'summary'
   | 'todo'
@@ -33,7 +35,8 @@ export interface AppRoute {
 }
 
 export const APP_ROUTES: readonly AppRoute[] = [
-  { key: 'timeline', path: '/timeline', label: 'Timeline', description: 'Itinerary timeline', icon: Calendar, primary: true },
+  { key: 'timeline', path: '/timeline', label: 'Timeline', description: 'Itinerary timeline', icon: ListTree, primary: true },
+  { key: 'calendar', path: '/calendar', label: 'Calendar', description: 'Calendar view', icon: CalendarDays, primary: false },
   { key: 'map', path: '/map', label: 'Map', description: 'Destinations map', icon: Compass, primary: true },
   { key: 'summary', path: '/summary', label: 'Summary', description: 'Trip summary outline', icon: BookOpen, primary: false },
   { key: 'todo', path: '/todo', label: 'To-do', description: 'Trip to-do list', icon: CheckSquare, primary: true },

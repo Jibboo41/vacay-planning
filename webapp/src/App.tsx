@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from 'react
 import { CalendarDays, ChevronDown } from 'lucide-react';
 import { formatTripRange } from './core/timelineDetails';
 import TimelineScreen from './components/TimelineScreen';
+import CalendarScreen from './components/CalendarScreen';
 import SummaryScreen from './components/SummaryScreen';
 import MapViewScreen from './components/MapViewScreen';
 import TodoScreen from './components/TodoScreen';
@@ -136,11 +137,11 @@ function MainLayout({ children }: { children: React.ReactNode }) {
       {showSplitLayout ? (
         <div className="desktop-split-layout">
           <TripBanner />
-          <SplitPane
+          {location.pathname === '/calendar' ? children : <SplitPane
             leftLabel="Timeline"
             left={<TimelineScreen title="Timeline" />}
             right={location.pathname === '/timeline' ? <MapViewScreen /> : children}
-          />
+          />}
         </div>
       ) : (
         <div className="desktop-nav-layout__content">
@@ -202,7 +203,7 @@ function App() {
       const tripsData = snapshot.docs.map(doc => ({
         id: doc.id,
         ...doc.data()
-      })) as any[];
+      })) as Parameters<typeof syncTrips>[0];
       syncTrips(tripsData);
       setError(null);
     }, (err) => {
@@ -278,6 +279,7 @@ function App() {
             <Route path="/trips" element={<ProtectedRoute><TripSelector /></ProtectedRoute>} />
             <Route path="/summary" element={<ProtectedRoute>{currentTripId ? <SummaryScreen /> : <NoTripState />}</ProtectedRoute>} />
             <Route path="/timeline" element={<ProtectedRoute>{currentTripId ? <TimelineScreen /> : <NoTripState />}</ProtectedRoute>} />
+            <Route path="/calendar" element={<ProtectedRoute>{currentTripId ? <CalendarScreen key={currentTripId} /> : <NoTripState />}</ProtectedRoute>} />
             <Route path="/map" element={<ProtectedRoute>{currentTripId ? <MapViewScreen /> : <NoTripState />}</ProtectedRoute>} />
             <Route path="/todo" element={<ProtectedRoute>{currentTripId ? <TodoScreen /> : <NoTripState />}</ProtectedRoute>} />
             <Route path="/costs" element={<ProtectedRoute>{currentTripId ? <CostTrackerScreen /> : <NoTripState />}</ProtectedRoute>} />
