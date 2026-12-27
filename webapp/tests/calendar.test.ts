@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCalendar, calendarTitle } from '../src/core/calendar';
+import { adjacentDate, buildCalendar, calendarTitle, calendarUpdate, changeCalendarDates } from '../src/core/calendar';
 import type { ItineraryItem } from '../src/core/models';
 import { groupTimeline, timelineEntryId } from '../src/core/timelineDetails';
 
@@ -8,6 +8,113 @@ const show: ItineraryItem = {
   location: { name: 'Theatre Royal Drury Lane', address: '', latitude: null, longitude: null },
 };
 const calendar = (...items: ItineraryItem[]) => buildCalendar(groupTimeline(items, {}, items.map(item => item.type)));
+
+describe('calendar drag and resize', () => {
+  const friday = '2027-07-02';
+  const saturday = '2027-07-03';
+  const entry = calendar(show)[0].timed[0].entry;
+
+  it('moves an estimate without persisting the inferred end', () => {
+    const dates = changeCalendarDates(entry, 'move', friday, saturday, -75);
+    expect(dates).toEqual({ startDate: '2027-07-03T17:45:00', endDate: undefined });
+    expect(calendar({ ...show, ...dates })[0].timed[0]).toMatchObject({ start: 1065, end: 1215, estimated: true });
+    expect(entry.startDate).toBe(show.startDate);
+    expect(entry.endDate).toBeUndefined();
+  });
+
+  it('moves a single point in time without assigning a duration', () => {
+    expect(changeCalendarDates({ ...entry, endDate: entry.startDate }, 'move', friday, saturday, 60)).toEqual({
+      startDate: '2027-07-03T20:00:00', endDate: '2027-07-03T20:00:00',
+    });
+  });
+
+  it('positions a moved event by time without rearranging other manually ordered timeline stops', () => {
+    const items = [
+      { ...show, sortOrder: 70 },
+      { ...show, id: 'morning', startDate: '2027-07-03T08:00', sortOrder: 10 },
+      { ...show, id: 'evening', startDate: '2027-07-03T21:00', sortOrder: 20 },
+    ];
+    const source = calendar(...items)[0].timed[0].entry;
+    const moved = calendarUpdate(items, source, changeCalendarDates(source, 'move', friday, saturday, 0));
+    const [day] = groupTimeline([{ ...show, ...moved }, ...items.slice(1)], {}, ['activity']);
+    expect(day.items.map(item => item.id)).toEqual(['morning', 'show', 'evening']);
+    expect(items.map(item => item.sortOrder)).toEqual([70, 10, 20]);
+  });
+
+  it('keeps the other end of a stay in its original manual order', () => {
+    const hotel: ItineraryItem = { ...show, type: 'hotel', sortOrder: 40, endDate: '2027-07-04T11:00' };
+    const [arrival, , departure] = calendar(hotel);
+    const start = arrival.timed[0].entry;
+    const end = departure.timed[0].entry;
+    const moveStart = calendarUpdate([hotel], start, changeCalendarDates(start, 'move', friday, saturday, null));
+    expect(moveStart).toMatchObject({ sortOrder: 0, endSortOrder: 40 });
+    const moveEnd = calendarUpdate([hotel], end, changeCalendarDates(end, 'move', departure.dateKey, saturday, null));
+    expect(moveEnd.endSortOrder).toBe(0);
+    expect(moveEnd).not.toHaveProperty('sortOrder');
+  });
+
+  it('fixes the opposite edge when resizing a 2½-hour estimate, but ignores a no-op', () => {
+    expect(changeCalendarDates(entry, 'start', friday, friday, 0).endDate).toBeUndefined();
+    expect(changeCalendarDates(entry, 'start', friday, friday, 30)).toEqual({
+      startDate: '2027-07-02T19:30:00', endDate: '2027-07-02T21:30:00',
+    });
+    expect(changeCalendarDates(entry, 'end', friday, friday, -45)).toEqual({
+      startDate: show.startDate, endDate: '2027-07-02T20:45:00',
+    });
+  });
+
+  it('moves both ends from an overnight continuation and preserves off-grid minutes across New Year', () => {
+    const [dec, jan] = calendar({ ...show, startDate: '2027-12-31T22:05', endDate: '2028-01-01T00:55' });
+    const continuation = jan.timed[0].entry;
+    expect(changeCalendarDates(continuation, 'move', jan.dateKey, dec.dateKey, 90)).toEqual({
+      startDate: '2027-12-30T23:35:00', endDate: '2027-12-31T02:25:00',
+    });
+    expect(changeCalendarDates(continuation, 'end', jan.dateKey, jan.dateKey, -60)).toEqual({
+      startDate: '2027-12-31T22:05', endDate: '2027-12-31T23:55:00',
+    });
+    expect(changeCalendarDates(continuation, 'start', dec.dateKey, jan.dateKey, -22 * 60)).toEqual({
+      startDate: '2028-01-01T00:05:00', endDate: '2028-01-01T00:55',
+    });
+    expect(adjacentDate(dec.dateKey, 1)).toBe(jan.dateKey);
+    expect(adjacentDate(jan.dateKey, -1)).toBe(dec.dateKey);
+  });
+
+  it('keeps local clock times when moving by whole days over a daylight saving change', () => {
+    const [march] = calendar({ ...show, startDate: '2027-03-13T09:00', endDate: '2027-03-13T10:15' });
+    expect(changeCalendarDates(march.timed[0].entry, 'move', march.dateKey, '2027-03-14', null)).toEqual({
+      startDate: '2027-03-14T09:00:00', endDate: '2027-03-14T10:15:00',
+    });
+  });
+
+  it('can move a note to another day or schedule it at midnight without losing a known end', () => {
+    const note = calendar({ ...show, type: 'note', startDate: friday })[0].flexible[0];
+    expect(changeCalendarDates(note, 'move', friday, saturday, null).startDate).toBe(saturday);
+    expect(changeCalendarDates(note, 'move', friday, friday, 0).startDate).toBe('2027-07-02T00:00:00');
+    expect(changeCalendarDates({ ...note, endDate: '2027-07-02T15:00' }, 'move', friday, saturday, 600)).toEqual({
+      startDate: '2027-07-03T10:00:00', endDate: '2027-07-03T15:00:00',
+    });
+  });
+
+  it.each(['hotel', 'rental-car'] as const)('moves the %s arrival and departure independently', type => {
+    const endDate = '2027-07-04T11:00';
+    const [start, , end] = calendar({ ...show, type, endDate });
+    expect(changeCalendarDates(start.timed[0].entry, 'move', friday, saturday, -60)).toEqual({
+      startDate: '2027-07-03T18:00:00', endDate,
+    });
+    expect(changeCalendarDates(end.timed[0].entry, 'move', end.dateKey, saturday, 60)).toEqual({
+      startDate: show.startDate, endDate: '2027-07-03T12:00:00',
+    });
+    expect(() => changeCalendarDates(end.timed[0].entry, 'move', end.dateKey, friday, 0)).toThrow(/after the start/);
+  });
+
+  it('rejects invalid days, crossed edges, and booking deadline conflicts', () => {
+    expect(() => changeCalendarDates(entry, 'move', friday, '2027-07-32', 0)).toThrow(/valid date/);
+    expect(() => changeCalendarDates(entry, 'end', friday, friday, -150)).toThrow(/after the start/);
+    expect(() => changeCalendarDates(entry, 'start', friday, friday, 165)).toThrow(/after the start/);
+    const activityBooking = { status: 'not-booked' as const, bookBy: friday };
+    expect(() => changeCalendarDates({ ...entry, activityBooking }, 'move', friday, '2027-07-01', null)).toThrow(/book-by/);
+  });
+});
 
 describe('calendar view', () => {
   it('uses exactly 150 minutes when only a start time is set without modifying the itinerary', () => {

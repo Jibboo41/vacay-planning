@@ -129,7 +129,7 @@ export default function TimelineItem({ item, onPress, onGripTouchStart, isChecko
       <div className="travel-card__body">
         <ItemThumbnail imageUrl={item.imageUrl} title={item.title} icon={<Icon size={21} />} color={color} background="var(--item-tint)" onEdit={onPress} />
         <div className="travel-card__main">
-          {item.type !== 'note' && <ItemSchedule item={item} isCheckout={isCheckout} />}
+          <ItemSchedule item={item} isCheckout={isCheckout} />
           <div className="travel-card__title-row">
             <h3 className="travel-card__title">{item.title}</h3>
             {supportsActivityBooking(item.type) && <ActivityBookingBadge item={item} onEdit={onPress} />}

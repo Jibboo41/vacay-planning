@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, List, Pin } from 'lucide-react';
+import { CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, GripVertical, List, Pin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTripStore } from '../store/useTripStore';
-import { buildCalendar, calendarTitle, MIN_BLOCK_MINUTES, type CalendarBlock } from '../core/calendar';
+import { adjacentDate, buildCalendar, calendarTitle, MIN_BLOCK_MINUTES, splitStay, type CalendarBlock } from '../core/calendar';
 import { formatTimelineDayLabel, groupTimeline, timelineEntryId, type TimelineEntry } from '../core/timelineDetails';
 import { itemColors, itemIcons } from './itineraryIcons';
+import CalendarPreview, { CalendarSchedule } from './CalendarPreview';
+import { useCalendarDrag } from './useCalendarDrag';
 import '../calendar.css';
 
 const clock = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
@@ -12,9 +14,11 @@ const formatTime = (minute: number) => clock.format(new Date(minute * 60_000));
 const compactTime = (text: string) => text.replace(/:00(?=\s*[AP]M)/gi, '');
 const hourHeight = 66;
 
-function EventButton({ entry, block, onOpen }: {
+function EventButton({ entry, block, date, controls, onOpen }: {
   entry: TimelineEntry;
   block?: CalendarBlock;
+  date: string;
+  controls: ReturnType<typeof useCalendarDrag>;
   onOpen: () => void;
 }) {
   const title = calendarTitle(entry);
@@ -34,15 +38,24 @@ function EventButton({ entry, block, onOpen }: {
   }
   const label = [title, range, entry.importantNotes].filter(Boolean).join(' · ');
   const short = block && block.end - block.start < 55;
+  const resizable = block && !splitStay(entry);
+  const moving = controls.drag && timelineEntryId(controls.drag.entry) === timelineEntryId(entry);
   return (
     <button type="button" className={`cal-event${block ? ' cal-event--timed' : ''}${short ? ' cal-event--short' : ''}`}
-      title={label} aria-label={label} style={style} onClick={onOpen}>
+      title={label} aria-label={label} aria-haspopup="dialog" style={style} data-moving={moving || undefined}
+      onPointerDown={event => controls.startDrag(event, entry, date, !!block)}
+      onClick={event => {
+        if (!event.detail || !controls.suppressClick.current) onOpen();
+      }}>
+      {resizable && !block.fromPrevious && <span className="cal-edge" data-edge="start" title="Drag to change start time" />}
       <span className="cal-event__title">
         {entry.importantNotes ? <Pin aria-hidden="true" size={13} /> : <Icon aria-hidden="true" size={13} />}
         <span>{title}</span>
       </span>
       {range && <span className="cal-event__time">{compactTime(range)}</span>}
       {block && entry.importantNotes && <span className="cal-event__note">{entry.importantNotes}</span>}
+      <span className="cal-move" title="Drag to move"><GripVertical size={16} /></span>
+      {resizable && !block.toNext && <span className="cal-edge" data-edge="end" title="Drag to change end time" />}
     </button>
   );
 }
@@ -56,8 +69,17 @@ export default function CalendarScreen() {
   const days = useMemo(() => buildCalendar(groupTimeline(items, dayDescriptions, activeFilters)),
     [items, dayDescriptions, activeFilters]);
   const [span, setSpan] = useState(defaultSpan);
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const preview = items.find(item => item.id === previewId);
+  const controls = useCalendarDrag();
+  const { drag, message } = controls;
+  const original = drag && items.find(item => item.id === drag.entry.id);
+  const proposed = original && drag?.dates && { ...original, ...drag.dates };
+  const proposedDays = proposed ? buildCalendar(groupTimeline([proposed], {}, [proposed.type])) : [];
+  const showDrop = (entry: TimelineEntry) => !splitStay(entry) || entry._isCheckout === drag?.entry._isCheckout;
   const scroller = useRef<HTMLDivElement>(null);
   const selectedHeader = useRef<HTMLButtonElement>(null);
+  const lastPage = useRef('');
   const selected = Math.max(0, days.findIndex(day => day.dateKey === activeDayKey));
   const first = Math.floor(selected / span) * span;
   const visible = days.slice(first, first + span);
@@ -66,16 +88,22 @@ export default function CalendarScreen() {
   const hasFlexible = visible.some(day => day.flexible.length || dayDescriptions[day.dateKey]);
   const starts = events.filter(event => !event.fromPrevious);
   const firstMinute = starts.length ? Math.min(...starts.map(event => event.start)) : 0;
-  const startHour = Math.max(0, Math.floor(firstMinute / 60) - 1);
+  const startHour = starts.length ? Math.max(0, Math.floor(firstMinute / 60) - 1) : events.length ? 0 : 8;
   const firstDate = visible[0]?.dateKey;
   const selectedDate = days[selected]?.dateKey;
+  const moving = drag?.action === 'move';
+  const previous = days[first - 1]?.dateKey ?? (moving && visible.length ? adjacentDate(firstDate, -1) : undefined);
+  const next = days[first + span]?.dateKey ?? (moving && visible.length ? adjacentDate(visible[visible.length - 1].dateKey, 1) : undefined);
 
   useEffect(() => {
     if (selectedDate && activeDayKey !== selectedDate) setActiveDayKey(selectedDate);
   }, [activeDayKey, selectedDate, setActiveDayKey]);
 
   useLayoutEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = startHour * hourHeight;
+    // A drop can change the earliest event. Keep the hours under the pointer.
+    const page = `${firstDate}-${span}`;
+    if (scroller.current && page !== lastPage.current) scroller.current.scrollTop = startHour * hourHeight;
+    lastPage.current = page;
   }, [firstDate, span, startHour]);
 
   useLayoutEffect(() => {
@@ -90,7 +118,7 @@ export default function CalendarScreen() {
 
   function openEvent(entry: TimelineEntry, date: string) {
     setActiveDayKey(date);
-    setEditingItem(items.find(item => item.id === entry.id) ?? entry);
+    setPreviewId(entry.id);
   }
 
   return (
@@ -99,17 +127,19 @@ export default function CalendarScreen() {
         <h1 className="page-title">Calendar</h1>
         <Link className="timeline-find" to="/timeline"><List size={17} />Timeline</Link>
         {!!days.length && <>
-          <div className="cal-nav">
-            <button type="button" className="icon-btn icon-btn--plain" aria-label="Previous dates" disabled={!first}
-              onClick={() => setActiveDayKey(days[first - span].dateKey)}><ChevronLeft size={18} /></button>
+          <div className="cal-nav" data-moving={moving || undefined}>
+            <button type="button" className="icon-btn icon-btn--plain" aria-label="Previous dates" disabled={!previous}
+              data-adjacent-day={previous} data-target={!!previous && drag?.day === previous || undefined}
+              onClick={() => first && setActiveDayKey(days[first - span].dateKey)}><ChevronLeft size={18} /></button>
             <label className="cal-jump">
               {days[selected].label}<ChevronDown size={14} />
               <select aria-label="Jump to date" value={selectedDate} onChange={event => setActiveDayKey(event.target.value)}>
                 {days.map(day => <option key={day.dateKey} value={day.dateKey}>{day.label}</option>)}
               </select>
             </label>
-            <button type="button" className="icon-btn icon-btn--plain" aria-label="Next dates" disabled={first + span >= days.length}
-              onClick={() => setActiveDayKey(days[first + span].dateKey)}><ChevronRight size={18} /></button>
+            <button type="button" className="icon-btn icon-btn--plain" aria-label="Next dates" disabled={!next}
+              data-adjacent-day={next} data-target={!!next && drag?.day === next || undefined}
+              onClick={() => next && setActiveDayKey(next)}><ChevronRight size={18} /></button>
           </div>
           <div className="segmented cal-span" role="group" aria-label="Days shown">
             {[1, 3, 7].map(count => <button type="button" className="segmented__item segmented__item--sm"
@@ -128,14 +158,14 @@ export default function CalendarScreen() {
         <h2 className="empty-state__title">Start your itinerary</h2>
         <button className="btn btn--primary" onClick={() => openAddMenu()}>Add to timeline</button>
       </div> : <>
-        <div className="cal-scroll" ref={scroller} role="region" aria-label="Trip schedule" tabIndex={0}>
+        <div className="cal-scroll" ref={scroller} role="region" aria-label="Trip schedule" tabIndex={0} data-drag={drag?.action}>
           <div className="cal-grid" style={{ '--days': visible.length, '--hour': `${hourHeight}px` } as CSSProperties}>
             <div className="cal-row cal-head">
               <div className="cal-gutter">Time</div>
               {visible.map(day => (
-                <button key={day.dateKey} type="button" className="cal-date" aria-label={day.label}
+                <button key={day.dateKey} type="button" className="cal-date" aria-label={day.label} data-date={day.dateKey}
                   ref={day.dateKey === selectedDate ? selectedHeader : undefined}
-                  aria-current={day.dateKey === selectedDate ? 'date' : undefined} onClick={() => setActiveDayKey(day.dateKey)}>
+                  aria-current={day.dateKey === (drag?.day || selectedDate) ? 'date' : undefined} onClick={() => setActiveDayKey(day.dateKey)}>
                   {formatTimelineDayLabel(day.dateKey, true)}
                 </button>
               ))}
@@ -144,18 +174,26 @@ export default function CalendarScreen() {
               <div className="cal-gutter">Any time</div>
               {visible.map(day => <div className="cal-plans" key={day.dateKey}>
                 {dayDescriptions[day.dateKey] && <p>{dayDescriptions[day.dateKey]}</p>}
-                {day.flexible.map(entry => <EventButton key={timelineEntryId(entry)} entry={entry}
+                {day.flexible.map(entry => <EventButton key={timelineEntryId(entry)} entry={entry} date={day.dateKey} controls={controls}
                   onOpen={() => openEvent(entry, day.dateKey)} />)}
+                {proposedDays.find(d => d.dateKey === day.dateKey)?.flexible.some(showDrop) &&
+                  <div className="cal-drop cal-drop--flexible" aria-hidden="true">{drag?.entry.title}</div>}
               </div>)}
             </div>}
-            {events.length > 0 && <div className="cal-row cal-hours">
+            {(events.length > 0 || hasFlexible) && <div className="cal-row cal-hours">
               <div className="cal-gutter">
                 {Array.from({ length: 24 }, (_, hour) => <span key={hour}>{compactTime(formatTime(hour * 60))}</span>)}
               </div>
               {visible.map(day => (
                 <section aria-label={day.label} key={day.dateKey} className={`cal-day${day.dateKey === selectedDate ? ' cal-day--selected' : ''}`}>
-                  {day.timed.map(block => <EventButton key={timelineEntryId(block.entry)} entry={block.entry} block={block}
+                  {day.timed.map(block => <EventButton key={timelineEntryId(block.entry)} entry={block.entry} block={block} date={day.dateKey} controls={controls}
                     onOpen={() => openEvent(block.entry, day.dateKey)} />)}
+                  {proposedDays.find(d => d.dateKey === day.dateKey)?.timed.map(block =>
+                    showDrop(block.entry) && <div key={timelineEntryId(block.entry)}
+                      className="cal-drop" aria-hidden="true" style={{
+                        top: block.start * hourHeight / 60,
+                        height: Math.max(block.end - block.start, MIN_BLOCK_MINUTES) * hourHeight / 60 - 2,
+                      }}>{calendarTitle(block.entry)}</div>)}
                 </section>
               ))}
             </div>}
@@ -167,6 +205,13 @@ export default function CalendarScreen() {
         </div>
         {events.some(block => block.estimated) && <p className="cal-key">Items without an end time are shown as 2½ hours (est.).</p>}
       </>}
+      {(drag || message) && <div className="cal-feedback" role="status">
+        {drag?.error || (proposed && <CalendarSchedule item={proposed} compact />) || message}
+      </div>}
+      {preview && <CalendarPreview item={preview} onClose={() => setPreviewId(null)} onEdit={() => {
+        setPreviewId(null);
+        setEditingItem(preview);
+      }} />}
     </main>
   );
 }

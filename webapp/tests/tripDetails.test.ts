@@ -10,6 +10,8 @@ vi.mock('firebase/firestore', () => ({
   FieldPath: class { segments: string[]; constructor(...segments: string[]) { this.segments = segments; } },
 }));
 import { useTripStore } from '../src/store/useTripStore';
+import { buildCalendar, calendarUpdate, changeCalendarDates } from '../src/core/calendar';
+import { groupTimeline } from '../src/core/timelineDetails';
 
 const item = { id: 'walk', type: 'activity' as const, title: 'Seine walk', startDate: '2026-10-17', location: { name: 'Paris', address: '', latitude: null, longitude: null } };
 const trip = { id: 'paris', title: 'Paris', userId: 'owner', items: [item], createdAt: 1, dayDescriptions: { '2026-10-17': 'Arrive.', '2026-10-18': 'Explore.' } };
@@ -93,6 +95,31 @@ describe('item image saves', () => {
 });
 
 describe('timeline editing', () => {
+  it('saves a calendar drop once, reflects it in the timeline and restores both views on a failed resize', async () => {
+    const refresh = vi.spyOn(useTripStore.getState(), 'refreshWeather').mockResolvedValue(undefined);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const timeline = () => groupTimeline(useTripStore.getState().items, trip.dayDescriptions, ['activity']);
+    try {
+      const { updateItem } = useTripStore.getState();
+      const source = buildCalendar(timeline())[0].flexible[0];
+      const dates = changeCalendarDates(source, 'move', '2026-10-17', '2026-10-18', 540);
+      expect(await updateItem(item.id, calendarUpdate([item], source, dates))).toBe(true);
+      expect(sdk.updateDoc).toHaveBeenCalledTimes(1);
+      expect(sdk.updateDoc.mock.calls[0][1].items).toEqual([{ ...item, startDate: '2026-10-18T09:00:00' }]);
+      expect(timeline()[0].items).toHaveLength(0);
+      expect(timeline()[1].items[0]._renderDate).toBe('2026-10-18T09:00:00');
+      expect(useTripStore.getState().trips[0].items).toEqual(useTripStore.getState().items);
+      const block = buildCalendar(timeline())[1].timed[0];
+      sdk.updateDoc.mockRejectedValueOnce(new Error('Offline'));
+      expect(await updateItem(item.id, changeCalendarDates(block.entry, 'end', '2026-10-18', '2026-10-18', 30))).toBe(false);
+      expect(timeline()[1].items[0].endDate).toBeUndefined();
+      expect(buildCalendar(timeline())[1].timed[0]).toEqual(block);
+    } finally {
+      refresh.mockRestore();
+      log.mockRestore();
+    }
+  });
+
   it('restores the original item when an inline note fails and allows the same edit to be retried', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {

@@ -283,12 +283,50 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
               />
             </div>
 
-            {type !== 'note' && <div className="edit-field-group">
+            <div className="edit-field-group">
               <label className="edit-field-label" htmlFor="item-start-time">{type === 'flight' ? 'Takeoff time' : 'Time (optional)'}</label>
               <input id="item-start-time" className="edit-field-input"
                 type="time" ref={startTime} defaultValue={initTime} />
-            </div>}
+            </div>
           </div>
+          {/* End Date & Time */}
+          <div className="item-editor-dates">
+            <div className="edit-field-group">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                <label htmlFor="item-end-date" className="edit-field-label" style={{ margin: 0 }}>{type === 'flight' ? 'Landing Date (opt)' : 'End Date (opt)'}</label>
+                {endDate && <button onClick={() => { setEndDate(''); setEndTime(''); }} className="link-button">Clear</button>}
+              </div>
+              <input
+                id="item-end-date"
+                className="edit-field-input"
+                type="date"
+                value={endDate}
+                onFocus={() => { if (!endDate && date) setEndDate(date); }}
+                onChange={e => {
+                  setEndDate(e.target.value);
+                  if (!e.target.value) setEndTime('');
+                }}
+              />
+            </div>
+
+            <div className="edit-field-group">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                <label htmlFor="item-end-time" className="edit-field-label" style={{ margin: 0 }}>{type === 'flight' ? 'Landing Time' : 'End Time'}</label>
+                {endTime && <button onClick={() => setEndTime('')} className="link-button">Clear</button>}
+              </div>
+              <input
+                id="item-end-time"
+                className="edit-field-input"
+                type="time"
+                value={endTime}
+                onChange={e => {
+                  if (e.target.value && !endDate) setEndDate(date);
+                  setEndTime(e.target.value);
+                }}
+              />
+            </div>
+          </div>
+
           <ImportantNotesField value={importantNotes} onChange={setImportantNotes} />
           {supportsActivityBooking(type) && <ActivityBookingFields value={activityBooking} startDate={date || item.startDate} onChange={setActivityBooking} />}
           {type === 'note' ? (
@@ -326,44 +364,6 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
                     onChange={e => setPaidAmount(e.target.value)}
                     placeholder="0.00"
                     style={{ color: cost && parseFloat(paidAmount) > parseFloat(cost) ? 'var(--sys-red)' : 'var(--sys-green)' }}
-                  />
-                </div>
-              </div>
-
-              {/* End Date & Time */}
-              <div className="item-editor-dates">
-                <div className="edit-field-group">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                    <label htmlFor="item-end-date" className="edit-field-label" style={{ margin: 0 }}>{type === 'flight' ? 'Landing Date (opt)' : 'End Date (opt)'}</label>
-                    {endDate && <button onClick={() => { setEndDate(''); setEndTime(''); }} className="link-button">Clear</button>}
-                  </div>
-                  <input
-                    id="item-end-date"
-                    className="edit-field-input"
-                    type="date"
-                    value={endDate}
-                    onFocus={() => { if (!endDate && date) setEndDate(date); }}
-                    onChange={e => {
-                      setEndDate(e.target.value);
-                      if (!e.target.value) setEndTime('');
-                    }}
-                  />
-                </div>
-
-                <div className="edit-field-group">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                    <label htmlFor="item-end-time" className="edit-field-label" style={{ margin: 0 }}>{type === 'flight' ? 'Landing Time' : 'End Time'}</label>
-                    {endTime && <button onClick={() => setEndTime('')} className="link-button">Clear</button>}
-                  </div>
-                  <input
-                    id="item-end-time"
-                    className="edit-field-input"
-                    type="time"
-                    value={endTime}
-                    onChange={e => {
-                      if (e.target.value && !endDate) setEndDate(date);
-                      setEndTime(e.target.value);
-                    }}
                   />
                 </div>
               </div>

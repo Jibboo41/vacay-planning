@@ -1,4 +1,6 @@
-import { formatTimelineDayLabel, isDayKey, timelineDayKey, type DayGroup, type TimelineEntry } from './timelineDetails';
+import { formatTimelineDayLabel, groupTimeline, isDayKey, timelineDayKey, timelineOrder, type DayGroup, type TimelineEntry } from './timelineDetails';
+import type { ItineraryItem } from './models';
+import { supportsActivityBooking, validateActivityBooking } from './activityBooking';
 
 const DEFAULT_DURATION_MINUTES = 150;
 const DAY = 24 * 60;
@@ -21,7 +23,7 @@ export interface CalendarDay {
   timed: CalendarBlock[];
 }
 
-function minutes(value?: string) {
+export function calendarMinutes(value?: string) {
   if (!value?.includes('T')) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.getHours() * 60 + date.getMinutes();
@@ -32,8 +34,97 @@ function dayOffset(start: string, end: string) {
   return (Date.parse(end) - Date.parse(start)) / 86_400_000;
 }
 
-function nextDate(key: string) {
-  return new Date(Date.parse(key) + 86_400_000).toISOString().slice(0, 10);
+export function adjacentDate(key: string, direction: 1 | -1) {
+  if (!isDayKey(key)) return undefined;
+  return dateAt(key, direction * DAY).slice(0, 10);
+}
+
+export function splitStay(item: ItineraryItem) {
+  return (item.type === 'hotel' || item.type === 'rental-car') && !!item.endDate &&
+    timelineDayKey(item.startDate) !== timelineDayKey(item.endDate);
+}
+
+// Treat each displayed date as a 24-hour clock, even over a daylight saving boundary.
+function dateAt(key: string, minute: number) {
+  return new Date(Date.parse(key) + minute * 60_000).toISOString().slice(0, 19);
+}
+
+export function calendarEnd(item: ItineraryItem) {
+  const start = calendarMinutes(item.startDate);
+  if (start === null || !isDayKey(timelineDayKey(item.startDate)) || splitStay(item) || calendarMinutes(item.endDate) !== null) return item.endDate;
+  return dateAt(timelineDayKey(item.startDate), start + DEFAULT_DURATION_MINUTES);
+}
+
+export type CalendarAction = 'move' | 'start' | 'end';
+export type CalendarDates = Pick<ItineraryItem, 'startDate' | 'endDate'>;
+export const SNAP_MINUTES = 15;
+
+/** The delta is relative to the grabbed segment, including for overnight events. */
+export function changeCalendarDates(
+  entry: TimelineEntry, action: CalendarAction, sourceDay: string, targetDay: string, minuteDelta: number | null,
+): CalendarDates {
+  const { startDate, endDate } = entry;
+  if (!isDayKey(sourceDay) || !isDayKey(targetDay)) throw new Error('Choose a valid date.');
+  const days = dayOffset(sourceDay, targetDay);
+  const delta = days * DAY + (minuteDelta ?? 0);
+  const shift = (value: string, withTime = false) => {
+    const minute = calendarMinutes(value);
+    if (minute === null && !withTime) return dateAt(timelineDayKey(value), days * DAY).slice(0, 10);
+    return dateAt(timelineDayKey(value), (minute ?? 0) + delta);
+  };
+  if (!delta && (minuteDelta === null || calendarMinutes(entry._renderDate) !== null)) return { startDate, endDate };
+  const dates: CalendarDates = { startDate, endDate };
+  if (splitStay(entry)) {
+    // A checkout/return is its own stop, not a continuation of a multi-day block.
+    if (entry._isCheckout && endDate) dates.endDate = shift(endDate, minuteDelta !== null);
+    else dates.startDate = shift(startDate, minuteDelta !== null);
+  } else if (action === 'move') {
+    dates.startDate = shift(startDate, minuteDelta !== null);
+    if (endDate) {
+      // Placing an untimed start on the clock must not add those hours to a known end.
+      const dayChange = dayOffset(timelineDayKey(startDate), timelineDayKey(dates.startDate));
+      const endMinute = calendarMinutes(endDate);
+      if (endMinute === null || calendarMinutes(startDate) === null) {
+        const shifted = dateAt(timelineDayKey(endDate), dayChange * DAY + (endMinute ?? 0));
+        dates.endDate = endMinute === null ? shifted.slice(0, 10) : shifted;
+      } else dates.endDate = shift(endDate);
+    }
+  } else {
+    // Resizing an estimate fixes both endpoints, even when moving only the start.
+    const end = calendarEnd(entry);
+    if (!end || calendarMinutes(startDate) === null) throw new Error('Set a start time first.');
+    if (action === 'start') dates.startDate = shift(startDate);
+    dates.endDate = action === 'end' ? shift(end) : end;
+  }
+  const start = timelineDayKey(dates.startDate);
+  const end = timelineDayKey(dates.endDate || '');
+  const a = calendarMinutes(dates.startDate);
+  const b = calendarMinutes(dates.endDate);
+  const instant = action === 'move' && !splitStay(entry) && startDate === endDate && calendarMinutes(startDate) !== null;
+  if (end && (end < start || (end === start && a !== null && b !== null && b <= a && !instant))) {
+    throw new Error('The end must be after the start.');
+  }
+  if (start !== timelineDayKey(startDate) && supportsActivityBooking(entry.type) && entry.activityBooking) {
+    validateActivityBooking(entry.activityBooking, dates.startDate);
+  }
+  return dates;
+}
+
+/** Share a time neighbor's sort order so the timeline's time tie-breaker places
+ * the moved event without reordering any other manually arranged stops. */
+export function calendarUpdate(items: ItineraryItem[], entry: TimelineEntry, dates: CalendarDates): Partial<ItineraryItem> {
+  const value = entry._isCheckout ? dates.endDate : dates.startDate;
+  if (!value || value === entry._renderDate || !items.some(item => item.sortOrder || item.endSortOrder)) return dates;
+  const other = items.filter(item => item.id !== entry.id);
+  const day = groupTimeline(other, {}, other.map(item => item.type)).find(group => group.dateKey === timelineDayKey(value));
+  const timed = day?.items.filter(item => calendarMinutes(item._renderDate) !== null) ?? [];
+  const neighbor = timed.find(item => item._renderDate >= value) ?? timed.at(-1);
+  const order = neighbor ? timelineOrder(neighbor) : 0;
+  if (order === timelineOrder(entry)) return dates;
+  if (entry._isCheckout) return { ...dates, endSortOrder: order };
+  const update: Partial<ItineraryItem> = { ...dates, sortOrder: order };
+  if (splitStay(entry) && entry.endSortOrder == null) update.endSortOrder = timelineOrder(entry);
+  return update;
 }
 
 export function calendarTitle(entry: TimelineEntry) {
@@ -74,13 +165,12 @@ export function buildCalendar(groups: DayGroup[]): CalendarDay[] {
 
   for (const { dateKey, items } of groups) {
     for (const entry of items) {
-      const start = minutes(entry._renderDate);
+      const start = calendarMinutes(entry._renderDate);
       const endDate = timelineDayKey(entry.endDate || '');
-      const splitStay = (entry.type === 'hotel' || entry.type === 'rental-car') &&
-        endDate && timelineDayKey(entry.startDate) !== endDate;
+      const stay = splitStay(entry);
       if (start === null || !isDayKey(dateKey)) {
         dayFor(dateKey).flexible.push(entry);
-        if (!splitStay && isDayKey(dateKey) && isDayKey(endDate) && endDate > dateKey) {
+        if (!stay && isDayKey(dateKey) && isDayKey(endDate) && endDate > dateKey) {
           for (const day of days.values()) {
             if (day.dateKey > dateKey && day.dateKey <= endDate) day.flexible.push(entry);
           }
@@ -89,11 +179,10 @@ export function buildCalendar(groups: DayGroup[]): CalendarDay[] {
       }
 
       // Overnight stays already have separate check-in and checkout entries on the timeline.
-      const endTime = minutes(entry.endDate);
-      const marker = splitStay && (entry._isCheckout || endTime !== null);
+      const endTime = calendarMinutes(entry.endDate);
       const explicitEnd = endTime !== null && isDayKey(endDate) ? dayOffset(dateKey, endDate) * DAY + endTime : null;
-      const estimated = !marker && explicitEnd === null;
-      const end = marker ? start : Math.max(start, explicitEnd ?? start + DEFAULT_DURATION_MINUTES);
+      const estimated = !stay && explicitEnd === null;
+      const end = stay ? start : Math.max(start, explicitEnd ?? start + DEFAULT_DURATION_MINUTES);
       const addBlock = (key: string, offset: number) => {
         dayFor(key).timed.push({
           entry, start: Math.max(0, start - offset), end: Math.min(DAY, end - offset),
@@ -102,7 +191,7 @@ export function buildCalendar(groups: DayGroup[]): CalendarDay[] {
       };
       addBlock(dateKey, 0);
       if (end <= DAY) continue;
-      if (estimated) dayFor(nextDate(dateKey));
+      if (estimated) dayFor(adjacentDate(dateKey, 1)!);
       // Iterate existing trip dates to respect the timeline's limit on malformed date ranges.
       for (const day of days.values()) {
         const offset = dayOffset(dateKey, day.dateKey) * DAY;

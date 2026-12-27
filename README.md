@@ -7,7 +7,9 @@
 ## 🌟 Key Features
 
 ### Calendar, timeline notes, photos, and appearance
-- Open **Calendar** from the timeline header, desktop sidebar, or **More** on mobile. Choose **Day**, **3 days**, or **Week** and select a date to use it for new items. Click an event to edit it. Untimed items appear under **Any time**. Timed items without an end time get a 2½-hour estimate in this view only.
+- Open **Calendar** from the timeline header, desktop sidebar, or **More** on mobile. Choose **Day**, **3 days**, or **Week** and select a date to use it for new items. Click an event for a preview and choose **Edit** for the full form.
+- Drag an event by its body (use the grip on touchscreens) to change its date and time in 15-minute steps. Drop on a date header or navigation arrow to keep its time. Drag from **Any time** onto the grid to set a start time. The timeline updates automatically.
+- Drag the top or bottom edge to adjust the start or end. Events without an end time keep a 2½-hour estimate until resized. Multi-day stays and rentals have separate arrival and departure markers that you can move independently.
 - Choose **Add important note** on any timeline card or use the pencil on an existing note. Save with **Save note** or Ctrl/⌘ + Enter. Escape cancels the edit. Clear the text and choose **Remove note** to delete it.
 - **Timeline photos**: Click an item's icon or open Edit Details to choose a photo or paste an HTTPS image URL. Choose **Use category icon** to remove it. Unavailable images fall back to the category icon.
 - **Day descriptions**: Add a short overview above each day's activities. Plans are saved by calendar date, stay visible when categories are filtered, and are included in the Summary and Excel export. Empty days between trip stops can have plans too.

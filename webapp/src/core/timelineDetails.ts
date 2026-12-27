@@ -52,6 +52,10 @@ export function timelineEntryId(item: TimelineEntry) {
   return item.id + (item._isCheckout ? (item.type === 'rental-car' ? '-return' : '-checkout') : '');
 }
 
+export function timelineOrder(entry: TimelineEntry) {
+  return (entry._isCheckout ? entry.endSortOrder : undefined) ?? entry.sortOrder ?? 0;
+}
+
 export function groupTimeline(items: ItineraryItem[], descriptions: Record<string, string>, filters: string[]): DayGroup[] {
   const days = timelineDates(items.flatMap(item => [timelineDayKey(item.startDate), timelineDayKey(item.endDate ?? '')]), descriptions);
   const groups = new Map<string, DayGroup>();
@@ -68,9 +72,8 @@ export function groupTimeline(items: ItineraryItem[], descriptions: Record<strin
       groupFor(timelineDayKey(item.endDate)).items.push({ ...item, _isCheckout: true, _renderDate: item.endDate });
     }
   }
-  const order = (entry: TimelineEntry) => (entry._isCheckout ? entry.endSortOrder : undefined) ?? entry.sortOrder ?? 0;
   for (const group of groups.values()) {
-    group.items.sort((a, b) => order(a) - order(b) || a._renderDate.localeCompare(b._renderDate));
+    group.items.sort((a, b) => timelineOrder(a) - timelineOrder(b) || a._renderDate.localeCompare(b._renderDate));
   }
   return [...groups.values()];
 }
