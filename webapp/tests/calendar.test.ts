@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { adjacentDate, buildCalendar, calendarTitle, calendarUpdate, changeCalendarDates } from '../src/core/calendar';
+import {
+  adjacentDate, buildCalendar, calendarOrder, calendarSelection, calendarTitle, calendarUpdate,
+  changeCalendarDates, selectionBlock,
+} from '../src/core/calendar';
 import type { ItineraryItem } from '../src/core/models';
 import { groupTimeline, timelineEntryId } from '../src/core/timelineDetails';
 
@@ -8,6 +11,59 @@ const show: ItineraryItem = {
   location: { name: 'Theatre Royal Drury Lane', address: '', latitude: null, longitude: null },
 };
 const calendar = (...items: ItineraryItem[]) => buildCalendar(groupTimeline(items, {}, items.map(item => item.type)));
+
+describe('creating items in empty calendar slots', () => {
+  const day = '2027-07-04';
+
+  it('rounds a click to the nearest quarter hour and leaves the end unset for the usual estimate', () => {
+    const dates = calendarSelection({ day, minute: 9 * 60 + 28.6 });
+    expect(dates).toEqual({ startDate: '2027-07-04T09:30:00' });
+    expect(calendar({ ...show, ...dates })[0].timed[0]).toMatchObject({ start: 570, end: 720, estimated: true });
+    expect(calendarSelection({ day, minute: 573 }, { day, minute: 576 })).toEqual(dates);
+  });
+
+  it('keeps clicks at either edge on the selected day', () => {
+    expect(calendarSelection({ day, minute: -1 }).startDate).toBe('2027-07-04T00:00:00');
+    expect(calendarSelection({ day, minute: 1439 }).startDate).toBe('2027-07-04T23:45:00');
+  });
+
+  it('produces the same explicit times when dragging up or down', () => {
+    const early = { day, minute: 555.2 };
+    const late = { day, minute: 674.7 };
+    const dates = calendarSelection(early, late);
+    expect(dates).toEqual({ startDate: '2027-07-04T09:15:00', endDate: '2027-07-04T11:15:00' });
+    expect(calendarSelection(late, early)).toEqual(dates);
+    expect(selectionBlock(dates, day)).toEqual({ start: 555, end: 675 });
+    expect(calendar({ ...show, ...dates })[0].timed[0]).toMatchObject({ start: 555, end: 675, estimated: false });
+  });
+
+  it('handles midnight at the end of the year without a phantom block the next morning', () => {
+    const last = '2027-12-31';
+    const dates = calendarSelection({ day: last, minute: 1425 }, { day: last, minute: 1446 });
+    expect(dates).toEqual({ startDate: '2027-12-31T23:45:00', endDate: '2028-01-01T00:00:00' });
+    expect(selectionBlock(dates, last)).toEqual({ start: 1425, end: 1440 });
+    expect(selectionBlock(dates, '2028-01-01')).toBeUndefined();
+  });
+
+  it('highlights each part of a selection spanning several local dates across daylight saving', () => {
+    const dates = calendarSelection({ day: '2027-03-15', minute: 90 }, { day: '2027-03-13', minute: 1320 });
+    expect(dates).toEqual({ startDate: '2027-03-13T22:00:00', endDate: '2027-03-15T01:30:00' });
+    expect(selectionBlock(dates, '2027-03-13')).toEqual({ start: 1320, end: 1440 });
+    expect(selectionBlock(dates, '2027-03-14')).toEqual({ start: 0, end: 1440 });
+    expect(selectionBlock(dates, '2027-03-15')).toEqual({ start: 0, end: 90 });
+    expect(selectionBlock(dates, '2027-03-16')).toBeUndefined();
+  });
+
+  it('places a new item between timed stops in a manually ordered day', () => {
+    const items = [
+      { ...show, id: 'early', startDate: day + 'T09:00', sortOrder: 20 },
+      { ...show, id: 'late', startDate: day + 'T11:00', sortOrder: 30 },
+    ];
+    const dates = calendarSelection({ day, minute: 600 });
+    const added = { ...show, ...dates, sortOrder: calendarOrder(items, dates.startDate) };
+    expect(groupTimeline([...items, added], {}, ['activity'])[0].items.map(i => i.id)).toEqual(['early', 'show', 'late']);
+  });
+});
 
 describe('calendar drag and resize', () => {
   const friday = '2027-07-02';

@@ -8,6 +8,7 @@
 
 ### Calendar, timeline notes, photos, and appearance
 - Open **Calendar** from the timeline header, desktop sidebar, or **More** on mobile. Choose **Day**, **3 days**, or **Week** and select a date to use it for new items. Click an event for a preview and choose **Edit** for the full form.
+- Click an empty time slot to start a new item or drag across the grid to set both start and end times. Selections snap to 15 minutes and can cross dates. On touchscreens, tap for a start time or hold briefly before dragging. With a keyboard, tab to a day, choose a time with ↑ or ↓ and press Enter. Press Escape while dragging to cancel. Choose **Add item** to save to the calendar and timeline.
 - Drag an event by its body (use the grip on touchscreens) to change its date and time in 15-minute steps. Drop on a date header or navigation arrow to keep its time. Drag from **Any time** onto the grid to set a start time. The timeline updates automatically.
 - Drag the top or bottom edge to adjust the start or end. Events without an end time keep a 2½-hour estimate until resized. Multi-day stays and rentals have separate arrival and departure markers that you can move independently.
 - Choose **Add important note** on any timeline card or use the pencil on an existing note. Save with **Save note** or Ctrl/⌘ + Enter. Escape cancels the edit. Clear the text and choose **Remove note** to delete it.

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { calendarUpdate, changeCalendarDates, SNAP_MINUTES, type CalendarAction, type CalendarDates } from '../core/calendar';
-import type { TimelineEntry } from '../core/timelineDetails';
+import { calendarSelection, calendarUpdate, changeCalendarDates, slotMinute, snapMinutes, type CalendarAction, type CalendarDates } from '../core/calendar';
+import { isDayKey, type TimelineEntry } from '../core/timelineDetails';
 import { useTripStore } from '../store/useTripStore';
 
 interface DragPreview {
@@ -11,13 +11,16 @@ interface DragPreview {
   action: CalendarAction;
 }
 
-const snap = (minutes: number) => Math.round(minutes / SNAP_MINUTES) * SNAP_MINUTES;
+export function gridMinute(rect: DOMRect, y: number) {
+  return (y - rect.top) * 1440 / rect.height;
+}
 
-/** Keep writes out of pointermove. The store publishes a single optimistic update on release. */
-export function useCalendarDrag() {
+/** Share pointer capture, scrolling and cancellation between existing events and empty slots. */
+export function useCalendarDrag(onSelect: (dates: CalendarDates) => void) {
   const session = useRef<(() => void) | null>(null);
   const suppressClick = useRef(false);
   const [drag, setDrag] = useState<DragPreview | null>(null);
+  const [selection, setSelection] = useState<CalendarDates | null>(null);
   const [message, setMessage] = useState('');
   useEffect(() => () => session.current?.(), []);
   useEffect(() => {
@@ -41,22 +44,26 @@ export function useCalendarDrag() {
     else if (!useTripStore.getState().lastSaveError) setMessage('Couldn’t save the time change. Please try again.');
   }
 
-  function startDrag(event: ReactPointerEvent<HTMLButtonElement>, entry: TimelineEntry, sourceDay: string, timed: boolean) {
+  function startDrag(event: ReactPointerEvent<HTMLButtonElement>, sourceDay: string, entry?: TimelineEntry, timed = false) {
     if (session.current || !event.isPrimary || event.button !== 0) return;
     suppressClick.current = false;
     const button = event.currentTarget;
     const handle = (event.target as Element).closest<HTMLElement>('[data-edge], .cal-move');
     // On phones, swiping the body scrolls the schedule. Only a grip starts a drag.
-    if (event.pointerType === 'touch' && !handle) return;
+    if (entry && event.pointerType === 'touch' && !handle) return;
     const scroll = button.closest<HTMLElement>('.cal-scroll')!;
     const column = scroll.querySelector<HTMLElement>('.cal-day')!;
     const edge = handle?.dataset.edge;
     const action: CalendarAction = edge === 'start' || edge === 'end' ? edge : 'move';
     const { pointerId, clientX: startX, clientY: startY } = event;
-    const initialTop = column.getBoundingClientRect().top;
+    const initial = column.getBoundingClientRect();
+    const anchor = { day: sourceDay, minute: gridMinute(initial, startY) };
+    const holdToSelect = !entry && event.pointerType === 'touch';
+    let holdTimer = 0;
     let x = startX, y = startY, frame = 0;
     let started = false;
     let preview: DragPreview | null = null;
+    let range: CalendarDates | null = null;
     let lastDelta: number | null = null;
     button.setPointerCapture(pointerId);
 
@@ -71,8 +78,17 @@ export function useCalendarDrag() {
         const box = el.getBoundingClientRect();
         return box.left <= x && box.right > x;
       });
-      const adjacent = action === 'move' && document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-adjacent-day]')?.dataset.adjacentDay;
+      const adjacent = entry && action === 'move' && document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-adjacent-day]')?.dataset.adjacentDay;
       const day = adjacent || target?.dataset.date;
+      if (!entry) {
+        const inside = day && isDayKey(day) && x >= left && x <= bounds.right && y >= top && y <= bounds.bottom;
+        const next = inside ? calendarSelection(anchor, { day, minute: gridMinute(rect, y) }) : null;
+        if (next?.startDate !== range?.startDate || next?.endDate !== range?.endDate) {
+          range = next;
+          setSelection(range);
+        }
+        return;
+      }
       if (!day || (!adjacent && (x < left || x > bounds.right || y < (action === 'move' ? header.top : top) || y > bounds.bottom))) {
         preview = null;
         setDrag({ entry, action, day: '', error: 'Drop inside the calendar or release to cancel.' });
@@ -84,9 +100,9 @@ export function useCalendarDrag() {
         delta = null;
       } else if (timed) {
         // Keep the exact grab offset, including when scrolling or grabbing a continuation.
-        delta = snap((y - startY + initialTop - rect.top) * perPixel);
+        delta = snapMinutes((y - startY + initial.top - rect.top) * perPixel);
       } else {
-        delta = Math.max(0, Math.min(1440 - SNAP_MINUTES, snap((y - rect.top) * perPixel)));
+        delta = slotMinute(gridMinute(rect, y));
       }
       if (day === preview?.day && lastDelta === delta) return;
       lastDelta = delta;
@@ -112,22 +128,35 @@ export function useCalendarDrag() {
       frame = requestAnimationFrame(autoScroll);
     }
 
+    function begin() {
+      started = true;
+      suppressClick.current = true;
+      setMessage('');
+      scroll.addEventListener('scroll', position);
+      frame = requestAnimationFrame(autoScroll);
+      position();
+    }
+
     function move(pointer: PointerEvent) {
       if (pointer.pointerId !== pointerId) return;
       x = pointer.clientX;
       y = pointer.clientY;
       if (!started) {
-        if (Math.hypot(x - startX, y - startY) < 5) return;
-        started = true;
-        suppressClick.current = true;
-        setMessage('');
-        scroll.addEventListener('scroll', position);
-        frame = requestAnimationFrame(autoScroll);
+        if (Math.hypot(x - startX, y - startY) < (holdToSelect ? 9 : 5)) return;
+        // A normal finger swipe scrolls. Holding first reserves the gesture for selection.
+        if (holdToSelect) return end();
+        return begin();
       }
       position();
     }
 
+    function preventScroll(touch: TouchEvent) {
+      if (started && touch.cancelable) touch.preventDefault();
+    }
+
     function end() {
+      clearTimeout(holdTimer);
+      window.removeEventListener('touchmove', preventScroll);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', drop);
       window.removeEventListener('pointercancel', cancel);
@@ -138,6 +167,7 @@ export function useCalendarDrag() {
       cancelAnimationFrame(frame);
       session.current = null;
       setDrag(null);
+      setSelection(null);
     }
     function cancel(pointer: PointerEvent) {
       if (pointer.pointerId === pointerId) end();
@@ -147,12 +177,20 @@ export function useCalendarDrag() {
     }
     function drop(pointer: PointerEvent) {
       if (pointer.pointerId !== pointerId) return;
-      if (started) move(pointer);
+      if (started || !entry) move(pointer);
+      if (session.current !== end) return;
       end();
-      if (preview) void commit(preview);
+      if (!entry) {
+        const dates = started ? range : calendarSelection(anchor);
+        if (dates) onSelect(dates);
+      } else if (preview) void commit(preview);
     }
 
     session.current = end;
+    if (holdToSelect) {
+      window.addEventListener('touchmove', preventScroll, { passive: false });
+      holdTimer = window.setTimeout(begin, 350);
+    }
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', drop);
     window.addEventListener('pointercancel', cancel);
@@ -161,5 +199,5 @@ export function useCalendarDrag() {
     button.addEventListener('lostpointercapture', end);
   }
 
-  return { drag, startDrag, message, suppressClick };
+  return { drag, selection, startDrag, message, suppressClick };
 }

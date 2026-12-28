@@ -126,6 +126,37 @@
   background-size: 100% var(--hour);
 }
 .cal-day--selected { background-color: color-mix(in srgb, var(--sys-blue) 3%, transparent); }
+.cal-slots {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+}
+.cal-slots:focus-visible { outline-offset: -2px; }
+.cal-slots:focus-visible .cal-slot-hint {
+  z-index: 1;
+  background: var(--sys-bg-elevated);
+  scroll-margin-top: calc(20dvh + var(--header) + 4px);
+}
+.cal-slot-hint {
+  pointer-events: none;
+  position: absolute;
+  inset-inline: 2px;
+  height: calc(var(--hour) / 4);
+  background: var(--accent-soft);
+  color: var(--accent-on-soft);
+  border-top: 1px solid currentColor;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  padding-left: 6px;
+}
+.cal-scroll[data-drag] .cal-slot-hint { display: none; }
 .cal-event {
   position: relative;
   cursor: grab;
@@ -178,7 +209,21 @@
   .cal-event--timed .cal-event__time { display: none; }
   .cal-event--timed .cal-event__title span { -webkit-line-clamp: 3; }
 }
-.cal-key { padding: 0 20px 12px; margin-top: -6px; color: var(--sys-label-secondary); font-size: 12px; }
+.cal-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 0 20px 12px;
+  margin-top: -6px;
+  color: var(--sys-label-secondary);
+  font-size: 12px;
+}
+.cal-key__touch { display: none; }
+@media (pointer: coarse) {
+  .cal-key__touch { display: inline; }
+  .cal-key__mouse { display: none; }
+}
 @media (max-width: 800px) {
   .cal-toolbar { padding: var(--screen-header-top-padding) 14px 8px; gap: 6px; }
   .cal-toolbar h1 { flex: 1; }
@@ -233,6 +278,7 @@
 }
 .cal-scroll[data-drag] * { cursor: ns-resize; }
 .cal-scroll[data-drag="move"] * { cursor: grabbing; }
+.cal-scroll[data-drag="select"] * { cursor: crosshair; }
 .cal-event[data-moving] { opacity: .35; }
 .cal-drop {
   position: absolute;
@@ -251,6 +297,19 @@
 }
 .cal-plans { position: relative; }
 .cal-drop--flexible { top: 3px; bottom: 3px; }
+.cal-selection {
+  display: flex;
+  align-items: flex-start;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--accent-soft-hover) 80%, transparent);
+  border-width: 1px;
+  border-left-width: 3px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
 .cal-feedback {
   position: fixed;
   bottom: calc(16px + env(safe-area-inset-bottom));

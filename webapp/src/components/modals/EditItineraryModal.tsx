@@ -245,6 +245,7 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
           <div className="edit-field-group">
             <label className="edit-field-label" htmlFor="item-title">Title</label>
             <input id="item-title"
+              autoFocus={isNew && window.matchMedia('(pointer: fine)').matches}
               className="edit-field-input"
               type="text"
               value={title}

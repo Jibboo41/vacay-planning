@@ -58,6 +58,34 @@ export function calendarEnd(item: ItineraryItem) {
 export type CalendarAction = 'move' | 'start' | 'end';
 export type CalendarDates = Pick<ItineraryItem, 'startDate' | 'endDate'>;
 export const SNAP_MINUTES = 15;
+export const snapMinutes = (minutes: number) => Math.round(minutes / SNAP_MINUTES) * SNAP_MINUTES;
+export const slotMinute = (minutes: number) => Math.max(0, Math.min(DAY - SNAP_MINUTES, snapMinutes(minutes)));
+
+export interface CalendarPoint { day: string; minute: number }
+
+/** Only a range sets an explicit end. The bottom grid line is next day's midnight. */
+export function calendarSelection(anchor: CalendarPoint, focus?: CalendarPoint): CalendarDates {
+  const at = ({ day, minute }: CalendarPoint) => dateAt(day, Math.max(0, Math.min(DAY, snapMinutes(minute))));
+  if (focus) {
+    const a = at(anchor);
+    const b = at(focus);
+    if (a !== b) return a < b ? { startDate: a, endDate: b } : { startDate: b, endDate: a };
+  }
+  return { startDate: dateAt(anchor.day, slotMinute(anchor.minute)) };
+}
+
+/** Clip the live selection to the hours visible in one calendar column. */
+export function selectionBlock(selection: CalendarDates, day: string) {
+  const { startDate, endDate } = selection;
+  const first = startDate.slice(0, 10);
+  const last = endDate?.slice(0, 10) ?? first;
+  if (day < first || day > last) return;
+  // These are wall-clock values from dateAt, including on a daylight saving boundary.
+  const minutes = (value: string) => Number(value.slice(11, 13)) * 60 + Number(value.slice(14, 16));
+  const start = day === first ? minutes(startDate) : 0;
+  const end = !endDate ? start + SNAP_MINUTES : day === last ? minutes(endDate) : DAY;
+  if (end > start) return { start, end };
+}
 
 /** The delta is relative to the grabbed segment, including for overnight events. */
 export function changeCalendarDates(
@@ -112,14 +140,18 @@ export function changeCalendarDates(
 
 /** Share a time neighbor's sort order so the timeline's time tie-breaker places
  * the moved event without reordering any other manually arranged stops. */
-export function calendarUpdate(items: ItineraryItem[], entry: TimelineEntry, dates: CalendarDates): Partial<ItineraryItem> {
-  const value = entry._isCheckout ? dates.endDate : dates.startDate;
-  if (!value || value === entry._renderDate || !items.some(item => item.sortOrder || item.endSortOrder)) return dates;
-  const other = items.filter(item => item.id !== entry.id);
-  const day = groupTimeline(other, {}, other.map(item => item.type)).find(group => group.dateKey === timelineDayKey(value));
+export function calendarOrder(items: ItineraryItem[], value: string) {
+  if (!items.some(item => item.sortOrder || item.endSortOrder)) return 0;
+  const day = groupTimeline(items, {}, items.map(item => item.type)).find(group => group.dateKey === timelineDayKey(value));
   const timed = day?.items.filter(item => calendarMinutes(item._renderDate) !== null) ?? [];
   const neighbor = timed.find(item => item._renderDate >= value) ?? timed.at(-1);
-  const order = neighbor ? timelineOrder(neighbor) : 0;
+  return neighbor ? timelineOrder(neighbor) : 0;
+}
+
+export function calendarUpdate(items: ItineraryItem[], entry: TimelineEntry, dates: CalendarDates): Partial<ItineraryItem> {
+  const value = entry._isCheckout ? dates.endDate : dates.startDate;
+  if (!value || value === entry._renderDate) return dates;
+  const order = calendarOrder(items.filter(item => item.id !== entry.id), value);
   if (order === timelineOrder(entry)) return dates;
   if (entry._isCheckout) return { ...dates, endSortOrder: order };
   const update: Partial<ItineraryItem> = { ...dates, sortOrder: order };

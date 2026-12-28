@@ -6,7 +6,7 @@ import { isDayKey, localDayKey, timelineDayKey } from '../core/timelineDetails';
 import AddMenu, { type AddMenuOption } from './AddMenu';
 import AddItineraryModal from './modals/AddItineraryModal';
 import AddNoteModal from './modals/AddNoteModal';
-import EditItineraryModal from './modals/EditItineraryModal';
+import ManualItemModal from './modals/ManualItemModal';
 import AiScoutModal from './modals/AiScoutModal';
 
 export default function GlobalControls() {
@@ -22,19 +22,11 @@ export default function GlobalControls() {
 
   const [addVisible, setAddVisible] = useState(false);
   const [addNoteVisible, setAddNoteVisible] = useState(false);
-  const [draft, setDraft] = useState<ItineraryItem | null>(null);
+  const [manualDate, setManualDate] = useState('');
   const [scoutVisible, setScoutVisible] = useState(false);
 
   const getActiveDayKey = () => isDayKey(activeDayKey) ? activeDayKey :
     items.map(item => timelineDayKey(item.startDate)).filter(isDayKey).sort()[0] || localDayKey(new Date());
-
-  const addManualItem = () => setDraft({
-    id: `manual-${Date.now()}`,
-    type: 'activity',
-    title: '',
-    startDate: getActiveDayKey(),
-    location: { name: '', address: '', latitude: null, longitude: null },
-  });
 
   const addMenuOptions: AddMenuOption[] = [
     {
@@ -53,7 +45,7 @@ export default function GlobalControls() {
       icon: PenLine,
       color: 'var(--sys-blue)',
       background: 'rgba(10, 132, 255, 0.16)',
-      onSelect: addManualItem,
+      onSelect: () => setManualDate(getActiveDayKey()),
     },
     {
       key: 'note',
@@ -98,14 +90,7 @@ export default function GlobalControls() {
           addItem(note);
       }} />}
 
-      {draft && (
-        <EditItineraryModal
-          isNew
-          item={draft}
-          onClose={() => setDraft(null)}
-          onSave={(_, updates) => addItem({ ...draft, ...updates })}
-        />
-      )}
+      {manualDate && <ManualItemModal startDate={manualDate} onClose={() => setManualDate('')} />}
 
       {scoutVisible && (
         <AiScoutModal

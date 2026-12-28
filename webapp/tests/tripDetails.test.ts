@@ -10,7 +10,7 @@ vi.mock('firebase/firestore', () => ({
   FieldPath: class { segments: string[]; constructor(...segments: string[]) { this.segments = segments; } },
 }));
 import { useTripStore } from '../src/store/useTripStore';
-import { buildCalendar, calendarUpdate, changeCalendarDates } from '../src/core/calendar';
+import { buildCalendar, calendarSelection, calendarUpdate, changeCalendarDates } from '../src/core/calendar';
 import { groupTimeline } from '../src/core/timelineDetails';
 
 const item = { id: 'walk', type: 'activity' as const, title: 'Seine walk', startDate: '2026-10-17', location: { name: 'Paris', address: '', latitude: null, longitude: null } };
@@ -95,6 +95,24 @@ describe('item image saves', () => {
 });
 
 describe('timeline editing', () => {
+  it('saves the selected calendar range once and displays the same dates on the timeline', async () => {
+    const refresh = vi.spyOn(useTripStore.getState(), 'refreshWeather').mockResolvedValue(undefined);
+    try {
+      const day = '2026-10-18';
+      const dates = calendarSelection({ day, minute: 675 }, { day, minute: 555 });
+      const added = { ...item, ...dates, id: 'tour', title: 'Morning tour' };
+      expect(sdk.updateDoc).not.toHaveBeenCalled();
+      expect(await useTripStore.getState().addItem(added)).toBe(true);
+      expect(sdk.updateDoc).toHaveBeenCalledTimes(1);
+      expect(sdk.updateDoc.mock.calls[0][1].items).toEqual([item, added]);
+      const groups = groupTimeline(useTripStore.getState().items, trip.dayDescriptions, ['activity']);
+      expect(groups[1].items[0]).toMatchObject({
+        id: 'tour', _renderDate: '2026-10-18T09:15:00', endDate: '2026-10-18T11:15:00',
+      });
+      expect(buildCalendar(groups)[1].timed[0]).toMatchObject({ start: 555, end: 675, estimated: false });
+    } finally { refresh.mockRestore(); }
+  });
+
   it('saves a calendar drop once, reflects it in the timeline and restores both views on a failed resize', async () => {
     const refresh = vi.spyOn(useTripStore.getState(), 'refreshWeather').mockResolvedValue(undefined);
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
