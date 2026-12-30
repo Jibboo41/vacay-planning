@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { X, Save, Download, Loader, Utensils } from 'lucide-react';
+import { X, Save, Download, Loader, Plus, Utensils } from 'lucide-react';
 import type { ActivityBooking, ItineraryItem } from '../../core/models';
 import { parseAllTrailsUrl } from '../../data/api';
 import ItemImageField from '../ItemImageField';
@@ -47,6 +47,12 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
   const startTime = useRef<HTMLInputElement>(null);
   const [endDate, setEndDate]       = useState(initEndDate);
   const [endTime, setEndTime]       = useState(initEndTime);
+  const [endFields, setEndFields] = useState<'none' | 'date' | 'both'>(
+    isNew || initEndTime ? 'both' : initEndDate ? 'date' : 'none',
+  );
+  const endLabel = type === 'flight' ? 'Landing' : 'End';
+  // Entering only an end time means the same day. Clearing it removes that inference.
+  const effectiveEndDate = endDate || (endTime ? date : '');
   const [confirmationNumber, setConfirmationNumber] = useState(item.confirmationNumber ?? '');
   const [importantNotes, setImportantNotes] = useState(item.importantNotes ?? '');
   const [locationName, setLocationName] = useState(item.location.name);
@@ -122,7 +128,7 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
     if (useTripStore.getState().currentTripId !== editingTripId) throw new Error('The active trip changed. Reopen this item to edit it.');
     const time = startTime.current?.value ?? initTime;
     const startDateString = time ? `${date}T${time}:00` : date;
-    const endDateString = endDate ? (endTime ? `${endDate}T${endTime}:00` : endDate) : undefined;
+    const endDateString = endTime ? `${effectiveEndDate}T${endTime}:00` : effectiveEndDate || undefined;
 
     const saved = await onSave(item.id, {
       title: title.trim(),
@@ -290,19 +296,27 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
                 type="time" ref={startTime} defaultValue={initTime} />
             </div>
           </div>
-          {/* End Date & Time */}
-          <div className="item-editor-dates">
+          {endFields === 'none' ? (
+            <button type="button" className="btn btn--ghost btn--sm item-editor-add-end"
+              onClick={() => setEndFields('both')}>
+              <Plus size={15} />Add {endLabel.toLowerCase()} date or time
+            </button>
+          ) : <div className="item-editor-dates">
             <div className="edit-field-group">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                <label htmlFor="item-end-date" className="edit-field-label" style={{ margin: 0 }}>{type === 'flight' ? 'Landing Date (opt)' : 'End Date (opt)'}</label>
-                {endDate && <button onClick={() => { setEndDate(''); setEndTime(''); }} className="link-button">Clear</button>}
+              <div className="field-label-row">
+                <label htmlFor="item-end-date" className="edit-field-label">{endLabel} date</label>
+                {(effectiveEndDate || !isNew) && <button type="button" className="link-button" onClick={() => {
+                  setEndDate('');
+                  setEndTime('');
+                  if (!isNew) setEndFields('none');
+                }}>{effectiveEndDate ? 'Clear' : 'Cancel'}</button>}
               </div>
               <input
                 id="item-end-date"
                 className="edit-field-input"
                 type="date"
-                value={endDate}
-                onFocus={() => { if (!endDate && date) setEndDate(date); }}
+                value={effectiveEndDate}
+                autoFocus={!isNew && !initEndDate}
                 onChange={e => {
                   setEndDate(e.target.value);
                   if (!e.target.value) setEndTime('');
@@ -310,23 +324,29 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
               />
             </div>
 
-            <div className="edit-field-group">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                <label htmlFor="item-end-time" className="edit-field-label" style={{ margin: 0 }}>{type === 'flight' ? 'Landing Time' : 'End Time'}</label>
-                {endTime && <button onClick={() => setEndTime('')} className="link-button">Clear</button>}
+            {endFields === 'date' ? (
+              <button type="button" className="btn btn--ghost btn--sm item-editor-add-time"
+                onClick={() => setEndFields('both')}>
+                <Plus size={15} />Add {endLabel.toLowerCase()} time
+              </button>
+            ) : <div className="edit-field-group">
+              <div className="field-label-row">
+                <label htmlFor="item-end-time" className="edit-field-label">{endLabel} time</label>
+                {endTime && <button type="button" className="link-button" onClick={() => {
+                  setEndTime('');
+                  if (!isNew) setEndFields(endDate ? 'date' : 'none');
+                }}>Clear</button>}
               </div>
               <input
                 id="item-end-time"
                 className="edit-field-input"
                 type="time"
                 value={endTime}
-                onChange={e => {
-                  if (e.target.value && !endDate) setEndDate(date);
-                  setEndTime(e.target.value);
-                }}
+                autoFocus={!isNew && !!initEndDate && !initEndTime}
+                onChange={e => setEndTime(e.target.value)}
               />
-            </div>
-          </div>
+            </div>}
+          </div>}
 
           <ImportantNotesField value={importantNotes} onChange={setImportantNotes} />
           {supportsActivityBooking(type) && <ActivityBookingFields value={activityBooking} startDate={date || item.startDate} onChange={setActivityBooking} />}

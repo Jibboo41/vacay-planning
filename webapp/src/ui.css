@@ -1417,6 +1417,8 @@ textarea.edit-field-input {
 .item-editor-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0 12px; }
 .item-editor-dates > div { min-width: 0; }
 .item-editor-dates input { text-align: left; min-width: 0; min-height: 46px; }
+.item-editor-add-end { margin: -6px 0 12px -10px; }
+.item-editor-add-time { justify-self: start; align-self: center; }
 
 /* Scrolls inside the sheet; the inset keeps focus rings from being clipped. */
 .modal-form {
