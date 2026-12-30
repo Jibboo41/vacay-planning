@@ -10,16 +10,34 @@ vi.mock('../src/store/useTripStore', () => ({
   useTripStore: { getState: () => ({ currentTripId: 'london' }) },
 }));
 
-function edit(endDate?: string) {
+function edit(endDate?: string, imageUrl?: string) {
   return renderToStaticMarkup(createElement(EditItineraryModal, {
     item: {
-      id: 'show', type: 'activity', title: 'Theatre', startDate: '2027-07-02T19:00:00', endDate,
+      id: 'show', type: 'activity', title: 'Theatre', startDate: '2027-07-02T19:00:00', endDate, imageUrl,
       location: { name: 'London', address: '', latitude: null, longitude: null },
     },
     onClose: vi.fn(),
     onSave: vi.fn(),
   }));
 }
+
+describe('photo controls in Edit details', () => {
+  it('keeps the preview and removal action visible while hiding the link and file picker', () => {
+    const form = edit(undefined, 'https://example.com/photo.jpg');
+    expect(form).toContain('<img src="https://example.com/photo.jpg"');
+    expect(form).toContain('Change photo');
+    expect(form).toContain('Use category icon');
+    expect(form).not.toContain('type="url"');
+    expect(form).not.toContain('type="file"');
+  });
+
+  it('offers to add a photo without displaying an empty URL field', () => {
+    const form = edit();
+    expect(form).toContain('Add photo');
+    expect(form).not.toContain('type="url"');
+    expect(form).not.toContain('Use category icon');
+  });
+});
 
 describe('optional itinerary end fields', () => {
   it('keeps a calendar estimate out of the edit form', () => {

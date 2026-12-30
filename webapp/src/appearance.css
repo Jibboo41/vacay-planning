@@ -172,6 +172,7 @@ input::placeholder, textarea::placeholder { color: var(--sys-label-tertiary); op
 .item-image-field__preview { width: 88px; height: 88px; flex-shrink: 0; overflow: hidden; border-radius: 16px; display: grid; place-items: center; color: var(--sys-label-tertiary); background: var(--sys-bg-elevated-2); border: 1px solid var(--sys-separator); }
 .item-image-field__preview img { width: 100%; height: 100%; object-fit: cover; }
 .item-image-field__controls { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.item-image-field__upload { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; margin-bottom: 4px; }
 .image-upload-button { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 10px; position: relative; cursor: pointer; overflow: hidden; font-size: 13px; }
 .image-upload-button input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .image-upload-button:focus-within { outline: 2px solid var(--sys-blue); outline-offset: 3px; }

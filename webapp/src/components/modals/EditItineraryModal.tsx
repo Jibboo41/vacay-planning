@@ -254,7 +254,7 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
         {/* Scrollable form body */}
         <div className="item-editor-scroll">
         <fieldset disabled={saving} className="item-editor-fields">
-          {!isNew && <ItemImageField url={imageUrl} file={imageFile} disabled={saving} onBusyChange={setImageBusy} onChange={(url, file) => { setImageUrl(url); setImageFile(file); }} />}
+          {!isNew && <ItemImageField collapsible url={imageUrl} file={imageFile} disabled={saving} onBusyChange={setImageBusy} onChange={(url, file) => { setImageUrl(url); setImageFile(file); }} />}
           {/* Title */}
           <div className="edit-field-group">
             <label className="edit-field-label" htmlFor="item-title">Title</label>

@@ -16,7 +16,7 @@
 - Drag the top or bottom edge to adjust the start or end. Events without an end time keep a 2½-hour estimate until resized. Multi-day stays and rentals have separate arrival and departure markers that you can move independently.
 - After a calendar move or resize, choose **Undo** in the popup at the bottom within eight seconds to restore the previous schedule and timeline order. The popup applies to the most recent change.
 - Choose **Add important note** on any timeline card or use the pencil on an existing note. Save with **Save note** or Ctrl/⌘ + Enter. Escape cancels the edit. Clear the text and choose **Remove note** to delete it.
-- **Timeline photos**: Click an item's icon or open Edit Details to choose a photo or paste an HTTPS image URL. Choose **Use category icon** to remove it. Unavailable images fall back to the category icon.
+- In **Edit details**, select **Change photo** or **Add photo** to choose a file or paste an HTTPS image link. Choose **Use category icon** to remove the photo. Unavailable images fall back to the category icon.
 - **Day descriptions**: Add a short overview above each day's activities. Plans are saved by calendar date, stay visible when categories are filtered, and are included in the Summary and Excel export. Empty days between trip stops can have plans too.
 - **Dark / Light**: Choose under **Settings → Appearance**. Dark uses quiet tonal surfaces over a soft wash of the selected theme's colors; Light uses simple white surfaces, restrained blue accents, and readable dark text throughout the app. The choice is remembered on this device.
 
