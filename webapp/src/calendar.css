@@ -60,6 +60,11 @@
   --header: 46px;
 }
 .cal-scroll:focus-visible { outline: 2px solid var(--sys-blue); outline-offset: -2px; }
+.cal-scroll[data-span="1"]:not([data-drag]) { scroll-snap-type: x mandatory; }
+.cal-scroll[data-span="1"] .cal-day {
+  scroll-snap-align: none start;
+  scroll-snap-stop: always;
+}
 .cal-scroll::-webkit-scrollbar:horizontal { height: 10px; }
 .cal-scroll::-webkit-scrollbar-thumb:horizontal { background: var(--surface-selected); }
 .cal-grid {
@@ -79,7 +84,6 @@
   border-bottom: 1px solid var(--border-strong);
 }
 .cal-date {
-  scroll-snap-align: none start;
   min-height: var(--header);
   font-weight: 600;
   font-size: 14px;
@@ -241,21 +245,16 @@
   .cal-event--timed .cal-event__title span { -webkit-line-clamp: 3; }
 }
 .cal-key {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 2px 16px;
+  text-align: right;
   padding: 0 20px 12px;
   margin-top: -6px;
   color: var(--sys-label-secondary);
   font-size: 12px;
 }
-.cal-key__touch { display: none; }
 @media (pointer: coarse) {
-  .cal-scroll:not([data-drag]) { scroll-snap-type: x proximity; }
+  .cal-scroll:not([data-span="1"], [data-drag]) { scroll-snap-type: x proximity; }
+  .cal-scroll:not([data-span="1"]) .cal-date { scroll-snap-align: none start; }
   .cal-overview { min-height: 38px; }
-  .cal-key__touch { display: inline; }
-  .cal-key__mouse { display: none; }
 }
 @media (max-width: 800px) {
   .cal-toolbar { padding: var(--screen-header-top-padding) 14px 8px; gap: 6px; }

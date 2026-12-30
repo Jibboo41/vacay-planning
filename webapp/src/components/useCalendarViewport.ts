@@ -1,6 +1,6 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { calendarViewport, type CalendarDay } from '../core/calendar';
-import { readCalendarView, saveCalendarView } from '../core/calendarView';
+import { dayWheelGesture, readCalendarView, saveCalendarView } from '../core/calendarView';
 import { useTripStore } from '../store/useTripStore';
 
 function measure(scroll: HTMLElement) {
@@ -34,7 +34,7 @@ export function useCalendarViewport(days: CalendarDay[], tripId: string | null, 
     if (!el || !tripId || !selectedDate || !columnWidth.current) return;
     // Measure from the selected date in columns so resizing or inserting earlier days
     // doesn't move the user to a different date or discard a partially visible day.
-    const offset = el.scrollLeft / columnWidth.current - selected;
+    const offset = span === 1 ? 0 : el.scrollLeft / columnWidth.current - selected;
     saveCalendarView(tripId, { span, date: selectedDate, offset, top: Math.max(0, el.scrollTop) });
   });
 
@@ -45,6 +45,30 @@ export function useCalendarViewport(days: CalendarDay[], tripId: string | null, 
       remember();
     };
   }, []);
+
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el || span !== 1 || days.length < 2) return;
+    const step = dayWheelGesture();
+    // Native snapping handles touch. Wheel momentum can skip several snap points.
+    function onWheel(event: WheelEvent) {
+      if (!el || el.dataset.drag || event.ctrlKey || event.defaultPrevented || !event.cancelable) return;
+      const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+      if (!horizontal && !event.shiftKey) return;
+      event.preventDefault();
+      const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 :
+        event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? el.clientWidth : 1;
+      const direction = step((horizontal ? event.deltaX : event.deltaY) * unit, event.timeStamp);
+      if (!direction) return;
+      const { column } = measure(el);
+      el.scrollTo({
+        left: (Math.round(el.scrollLeft / column) + direction) * column,
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      });
+    }
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [span, days.length]);
 
   function onScroll() {
     const el = scroller.current;
@@ -71,7 +95,7 @@ export function useCalendarViewport(days: CalendarDay[], tripId: string | null, 
       const index = saved ? days.findIndex(day => day.dateKey === saved.date) : -1;
       if (saved && index >= 0) {
         columnWidth.current = measure(el).column;
-        el.scrollLeft = (index + saved.offset) * columnWidth.current;
+        el.scrollLeft = (index + (span === 1 ? 0 : saved.offset)) * columnWidth.current;
         el.scrollTop = saved.top;
         if (activeDayKey !== saved.date) {
           setActiveDayKey(saved.date);

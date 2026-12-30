@@ -7,7 +7,7 @@
 ## 🌟 Key Features
 
 ### Calendar, timeline notes, photos, and appearance
-- Open **Calendar** from the timeline header, desktop sidebar, or **More** on mobile. Choose **Day**, **3 days**, or **Week**, then scroll sideways or swipe through the trip. Select a date to use it for new items. When you return to Calendar in the same browser tab, each trip remembers its view, selected date, and scroll position.
+- Open **Calendar** from the timeline header, desktop sidebar, or **More** on mobile. Choose **Day**, **3 days**, or **Week**, then scroll sideways or swipe through the trip. In **Day** view, each sideways gesture snaps to the next or previous date and keeps the same hour in view. Select a date to use it for new items. When you return to Calendar in the same browser tab, each trip remembers its view, selected date, and scroll position.
 - Hover over an event or focus it with the keyboard to see its details. Click or tap for the full preview and choose **Edit** to open the form.
 - Choose **Add overview** under a date or click its existing text to edit the plan shared with the timeline. Clear the text and choose **Remove overview** to delete it.
 - In **Edit details**, choose **Add end time** to focus the time field with a suggestion 2½ hours after the start. The date rolls forward at midnight unless you already set a later end date. Without a start time, the end time stays blank.

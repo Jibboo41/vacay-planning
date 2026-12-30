@@ -3,7 +3,7 @@ import {
   adjacentDate, buildCalendar, calendarChange, calendarOrder, calendarSelection, calendarTitle, calendarUndoUpdate, calendarUpdate,
   calendarViewport, changeCalendarDates, selectionBlock,
 } from '../src/core/calendar';
-import { readCalendarView, saveCalendarView } from '../src/core/calendarView';
+import { dayWheelGesture, readCalendarView, saveCalendarView } from '../src/core/calendarView';
 import type { ItineraryItem } from '../src/core/models';
 import { groupTimeline, timelineEntryId } from '../src/core/timelineDetails';
 
@@ -52,6 +52,23 @@ describe('remembering the calendar view', () => {
 });
 
 describe('scrolling through calendar dates', () => {
+  it('advances one day per wheel gesture, including fast flicks and their momentum', () => {
+    const step = dayWheelGesture();
+    expect(step(12, 0)).toBe(0);
+    expect(step(45, 30)).toBe(1);
+    expect(step(300, 100)).toBe(0);
+    expect(step(60, 220)).toBe(0);
+    expect(step(-3200, 520)).toBe(-1);
+    expect(step(-200, 535)).toBe(0);
+  });
+
+  it('discards small sideways movements between gestures', () => {
+    const step = dayWheelGesture();
+    expect(step(-30, 0)).toBe(0);
+    expect(step(-30, 400)).toBe(0);
+    expect(step(90, 430)).toBe(1);
+  });
+
   it('keeps an explicitly selected date until it scrolls out of view', () => {
     expect(calendarViewport(10, 180, 540, 180, 2)).toEqual({ first: 1, last: 3, active: 2 });
     expect(calendarViewport(10, 180, 540, 540, 2)).toEqual({ first: 3, last: 5, active: 3 });

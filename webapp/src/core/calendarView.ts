@@ -7,6 +7,24 @@ interface CalendarView {
   top: number;
 }
 
+/** Count the small deltas and trailing momentum from a trackpad swipe as one day. */
+export function dayWheelGesture() {
+  let lastTime = 0;
+  let distance = 0;
+  let stepped = false;
+  return (delta: number, time: number) => {
+    if (time - lastTime > 180) {
+      distance = 0;
+      stepped = false;
+    }
+    lastTime = time;
+    distance += delta;
+    if (stepped || Math.abs(distance) < 48) return 0;
+    stepped = true;
+    return Math.sign(distance);
+  };
+}
+
 export function readCalendarView(tripId: string | null): CalendarView | undefined {
   if (!tripId) return;
   try {

@@ -253,7 +253,8 @@ export default function CalendarScreen() {
         <h2 className="empty-state__title">Start your itinerary</h2>
         <button className="btn btn--primary" onClick={() => openAddMenu()}>Add to timeline</button>
       </div> : <>
-        <div className="cal-scroll" ref={scroller} onScroll={onScroll} role="region" aria-label="Trip schedule" tabIndex={0} data-drag={selection ? 'select' : drag?.action}>
+        <div className="cal-scroll" ref={scroller} onScroll={onScroll} role="region" aria-label="Trip schedule" tabIndex={0}
+          data-span={span} data-drag={selection ? 'select' : drag?.action}>
           <div className="cal-grid" style={{ '--days': days.length, '--span': Math.min(days.length, span), '--hour': `${hourHeight}px` } as CSSProperties}>
             <div className="cal-row cal-head">
               <div className="cal-gutter">Time</div>
@@ -308,11 +309,8 @@ export default function CalendarScreen() {
             </div>
           </div>
         </div>
-        <p className="cal-key">
-          <span className="cal-key__mouse">Click an empty slot to add an item or drag to select a range.</span>
-          <span className="cal-key__touch">Tap an empty slot to add an item or hold and drag to select a range.</span>
-          {days.some(day => day.timed.some(block => block.estimated)) && <span>Est. = 2½ hours without an end time.</span>}
-        </p>
+        {days.some(day => day.timed.some(block => block.estimated)) &&
+          <p className="cal-key">Est. = 2½ hours without an end time.</p>}
       </>}
       {(drag || selection || message) && <div className="cal-feedback" role="status">
         {selection ? <SelectionLabel dates={selection} /> : drag?.error || (proposed && <CalendarSchedule item={proposed} compact />) || message}
