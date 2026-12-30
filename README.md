@@ -7,7 +7,7 @@
 ## 🌟 Key Features
 
 ### Calendar, timeline notes, photos, and appearance
-- Open **Calendar** from the timeline header, desktop sidebar, or **More** on mobile. Choose **Day**, **3 days**, or **Week**, then scroll sideways or swipe through the trip. Select a date to use it for new items.
+- Open **Calendar** from the timeline header, desktop sidebar, or **More** on mobile. Choose **Day**, **3 days**, or **Week**, then scroll sideways or swipe through the trip. Select a date to use it for new items. When you return to Calendar in the same browser tab, each trip remembers its view, selected date, and scroll position.
 - Hover over an event or focus it with the keyboard to see its details. Click or tap for the full preview and choose **Edit** to open the form.
 - Choose **Add overview** under a date or click its existing text to edit the plan shared with the timeline. Clear the text and choose **Remove overview** to delete it.
 - Click an empty time slot to start a new item or drag across the grid to set both start and end times. Selections snap to 15 minutes and can cross dates. On touchscreens, tap for a start time or hold briefly before dragging. With a keyboard, tab to a day, choose a time with ↑ or ↓ and press Enter. Press Escape while dragging to cancel. Choose **Add item** to save to the calendar and timeline.

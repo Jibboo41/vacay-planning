@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   adjacentDate, buildCalendar, calendarChange, calendarOrder, calendarSelection, calendarTitle, calendarUndoUpdate, calendarUpdate,
   calendarViewport, changeCalendarDates, selectionBlock,
 } from '../src/core/calendar';
+import { readCalendarView, saveCalendarView } from '../src/core/calendarView';
 import type { ItineraryItem } from '../src/core/models';
 import { groupTimeline, timelineEntryId } from '../src/core/timelineDetails';
 
@@ -11,6 +12,44 @@ const show: ItineraryItem = {
   location: { name: 'Theatre Royal Drury Lane', address: '', latitude: null, longitude: null },
 };
 const calendar = (...items: ItineraryItem[]) => buildCalendar(groupTimeline(items, {}, items.map(item => item.type)));
+
+describe('remembering the calendar view', () => {
+  const view = { span: 3, date: '2027-07-06', offset: -1.25, top: 701 };
+
+  it('keeps separate trip positions, including a partial column and midnight', () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+    });
+    try {
+      saveCalendarView('london', view);
+      expect(readCalendarView('paris')).toBeUndefined();
+      const second = { ...view, span: 7, top: 0 };
+      saveCalendarView('paris', second);
+      expect(readCalendarView('london')).toEqual(view);
+      expect(readCalendarView('paris')).toEqual(second);
+      saveCalendarView('london', { ...view, span: 1, offset: 0 });
+      expect(readCalendarView('london')).toMatchObject({ span: 1, offset: 0 });
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('falls back to the starting view for invalid or inaccessible session data', () => {
+    const getItem = vi.fn();
+    vi.stubGlobal('sessionStorage', { getItem, setItem: () => { throw new Error('Storage disabled'); } });
+    try {
+      getItem.mockReturnValueOnce('bad json');
+      expect(readCalendarView('london')).toBeUndefined();
+      for (const patch of [{ span: 2 }, { top: -1 }, { date: '2027-02-30' }, { offset: null }]) {
+        getItem.mockReturnValueOnce(JSON.stringify({ ...view, ...patch }));
+        expect(readCalendarView('london')).toBeUndefined();
+      }
+      getItem.mockImplementation(() => { throw new Error('Storage disabled'); });
+      expect(readCalendarView('london')).toBeUndefined();
+      expect(() => saveCalendarView('london', view)).not.toThrow();
+    } finally { vi.unstubAllGlobals(); }
+  });
+});
 
 describe('scrolling through calendar dates', () => {
   it('keeps an explicitly selected date until it scrolls out of view', () => {

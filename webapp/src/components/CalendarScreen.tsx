@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, GripVertical, List, Pencil, Pin, Plus, Undo2, X } from 'lucide-react';
+import { CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, GripVertical, List, Pin, Plus, Undo2, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTripStore } from '../store/useTripStore';
 import {
@@ -185,15 +185,12 @@ function EventButton({ entry, block, date, controls, onOpen }: {
   );
 }
 
-function defaultSpan() {
-  return window.innerWidth < 650 ? 1 : window.innerWidth < 1100 ? 3 : 7;
-}
-
 export default function CalendarScreen() {
   const { currentTripId, items, activeFilters, dayDescriptions, setActiveDayKey, setEditingItem, openAddMenu, showAllFilters } = useTripStore();
   const days = useMemo(() => buildCalendar(groupTimeline(items, dayDescriptions, activeFilters)),
     [items, dayDescriptions, activeFilters]);
-  const [span, setSpan] = useState(defaultSpan);
+  const { scroller, span, setSpan, selected, selectedDate, first, last, jump, onScroll } =
+    useCalendarViewport(days, currentTripId, hourHeight);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [overviewDay, setOverviewDay] = useState<string | null>(null);
   const preview = items.find(item => item.id === previewId);
@@ -208,7 +205,6 @@ export default function CalendarScreen() {
   const proposed = original && drag?.dates && { ...original, ...drag.dates };
   const proposedDays = proposed ? buildCalendar(groupTimeline([proposed], {}, [proposed.type])) : [];
   const showDrop = (entry: TimelineEntry) => !splitStay(entry) || entry._isCheckout === drag?.entry._isCheckout;
-  const { scroller, selected, selectedDate, first, last, jump, onScroll } = useCalendarViewport(days, span, hourHeight);
   const hidden = items.filter(item => !activeFilters.includes(item.type)).length;
   const hasFlexible = days.some(day => day.flexible.length);
   const moving = drag?.action === 'move';
@@ -277,7 +273,7 @@ export default function CalendarScreen() {
                     {currentTripId && isDayKey(dateKey) && <button type="button" className="cal-overview"
                       aria-label={`${text ? 'Edit' : 'Add'} day overview for ${label}`} aria-haspopup="dialog"
                       onClick={() => { setActiveDayKey(dateKey); setOverviewDay(dateKey); }}>
-                      {text ? <><span>{text}</span><Pencil size={13} /></> : <><Plus size={14} />Add overview</>}
+                      {text ? <span>{text}</span> : <><Plus size={14} />Add overview</>}
                     </button>}
                   </div>;
                 })}

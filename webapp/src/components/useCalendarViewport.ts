@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { calendarViewport, type CalendarDay } from '../core/calendar';
+import { readCalendarView, saveCalendarView } from '../core/calendarView';
 import { useTripStore } from '../store/useTripStore';
 
 function measure(scroll: HTMLElement) {
@@ -15,7 +16,10 @@ function startHour(days: CalendarDay[]) {
   return Math.max(0, Math.floor(Math.min(...starts) / 60) - 1);
 }
 
-export function useCalendarViewport(days: CalendarDay[], span: number, hourHeight: number) {
+export function useCalendarViewport(days: CalendarDay[], tripId: string | null, hourHeight: number) {
+  // CalendarScreen is keyed by trip. Read once, before the grid lays out its columns.
+  const [saved] = useState(() => readCalendarView(tripId));
+  const [span, setSpan] = useState(() => saved?.span ?? (window.innerWidth < 650 ? 1 : window.innerWidth < 1100 ? 3 : 7));
   const activeDayKey = useTripStore(state => state.activeDayKey);
   const setActiveDayKey = useTripStore(state => state.setActiveDayKey);
   const selected = Math.max(0, days.findIndex(day => day.dateKey === activeDayKey));
@@ -24,6 +28,23 @@ export function useCalendarViewport(days: CalendarDay[], span: number, hourHeigh
   const [view, setView] = useState({ first: 0, last: span - 1 });
   const initialized = useRef<HTMLDivElement | null>(null);
   const columnWidth = useRef(0);
+
+  const remember = useEffectEvent(() => {
+    const el = scroller.current;
+    if (!el || !tripId || !selectedDate || !columnWidth.current) return;
+    // Measure from the selected date in columns so resizing or inserting earlier days
+    // doesn't move the user to a different date or discard a partially visible day.
+    const offset = el.scrollLeft / columnWidth.current - selected;
+    saveCalendarView(tripId, { span, date: selectedDate, offset, top: Math.max(0, el.scrollTop) });
+  });
+
+  useLayoutEffect(() => {
+    window.addEventListener('pagehide', remember);
+    return () => {
+      window.removeEventListener('pagehide', remember);
+      remember();
+    };
+  }, []);
 
   function onScroll() {
     const el = scroller.current;
@@ -45,12 +66,23 @@ export function useCalendarViewport(days: CalendarDay[], span: number, hourHeigh
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    if (activeDayKey !== selectedDate) setActiveDayKey(selectedDate);
     if (initialized.current !== el) {
-      const first = Math.min(selected, Math.max(0, days.length - span));
-      el.scrollTop = startHour(days.slice(first, first + span)) * hourHeight;
       initialized.current = el;
+      const index = saved ? days.findIndex(day => day.dateKey === saved.date) : -1;
+      if (saved && index >= 0) {
+        columnWidth.current = measure(el).column;
+        el.scrollLeft = (index + saved.offset) * columnWidth.current;
+        el.scrollTop = saved.top;
+        if (activeDayKey !== saved.date) {
+          setActiveDayKey(saved.date);
+          return;
+        }
+      } else {
+        const first = Math.min(selected, Math.max(0, days.length - span));
+        el.scrollTop = startHour(days.slice(first, first + span)) * hourHeight;
+      }
     }
+    if (activeDayKey !== selectedDate) setActiveDayKey(selectedDate);
 
     // Realign after a zoom or resize, but leave partial columns alone while swiping.
     const reveal = () => {
@@ -67,7 +99,7 @@ export function useCalendarViewport(days: CalendarDay[], span: number, hourHeigh
     const observer = new ResizeObserver(reveal);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [activeDayKey, selectedDate, selected, days, span, hourHeight, setActiveDayKey]);
+  }, [activeDayKey, selectedDate, selected, days, span, hourHeight, setActiveDayKey, saved]);
 
-  return { scroller, selected, selectedDate, ...view, jump, onScroll };
+  return { scroller, span, setSpan, selected, selectedDate, ...view, jump, onScroll };
 }
