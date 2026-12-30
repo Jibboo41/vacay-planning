@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  adjacentDate, buildCalendar, calendarOrder, calendarSelection, calendarTitle, calendarUpdate,
-  changeCalendarDates, selectionBlock,
+  adjacentDate, buildCalendar, calendarChange, calendarOrder, calendarSelection, calendarTitle, calendarUndoUpdate, calendarUpdate,
+  calendarViewport, changeCalendarDates, selectionBlock,
 } from '../src/core/calendar';
 import type { ItineraryItem } from '../src/core/models';
 import { groupTimeline, timelineEntryId } from '../src/core/timelineDetails';
@@ -11,6 +11,30 @@ const show: ItineraryItem = {
   location: { name: 'Theatre Royal Drury Lane', address: '', latitude: null, longitude: null },
 };
 const calendar = (...items: ItineraryItem[]) => buildCalendar(groupTimeline(items, {}, items.map(item => item.type)));
+
+describe('scrolling through calendar dates', () => {
+  it('keeps an explicitly selected date until it scrolls out of view', () => {
+    expect(calendarViewport(10, 180, 540, 180, 2)).toEqual({ first: 1, last: 3, active: 2 });
+    expect(calendarViewport(10, 180, 540, 540, 2)).toEqual({ first: 3, last: 5, active: 3 });
+  });
+
+  it('switches days halfway through a single-day swipe', () => {
+    expect(calendarViewport(8, 324, 324, 161, 0)).toEqual({ first: 0, last: 0, active: 0 });
+    expect(calendarViewport(8, 324, 324, 163, 0)).toEqual({ first: 1, last: 1, active: 1 });
+    expect(calendarViewport(8, 324, 324, 161, 1).active).toBe(0);
+  });
+
+  it('uses the actual column widths for a narrow week and reaches the final day', () => {
+    expect(calendarViewport(8, 145, 324, 0, 0)).toEqual({ first: 0, last: 1, active: 0 });
+    expect(calendarViewport(8, 145, 324, 836, 7)).toEqual({ first: 6, last: 7, active: 7 });
+    expect(calendarViewport(8, 1268 / 7, 1268, 181, 0)).toEqual({ first: 1, last: 7, active: 1 });
+  });
+
+  it('stays within the trip during overscroll', () => {
+    expect(calendarViewport(1, 350, 350, -70, 0)).toEqual({ first: 0, last: 0, active: 0 });
+    expect(calendarViewport(3, 350, 350, 935, 0)).toEqual({ first: 2, last: 2, active: 2 });
+  });
+});
 
 describe('creating items in empty calendar slots', () => {
   const day = '2027-07-04';
@@ -62,6 +86,59 @@ describe('creating items in empty calendar slots', () => {
     const dates = calendarSelection({ day, minute: 600 });
     const added = { ...show, ...dates, sortOrder: calendarOrder(items, dates.startDate) };
     expect(groupTimeline([...items, added], {}, ['activity'])[0].items.map(i => i.id)).toEqual(['early', 'show', 'late']);
+  });
+});
+
+describe('undoing calendar changes', () => {
+  const friday = '2027-07-02';
+  const saturday = '2027-07-03';
+
+  it('restores a moved overnight event and its timeline order while retaining later edits', () => {
+    const original = { ...show, endDate: '2027-07-03T00:05:00', sortOrder: 30 };
+    const entry = calendar(original)[0].timed[0].entry;
+    const update = calendarUpdate([original], entry, changeCalendarDates(entry, 'move', friday, saturday, 45));
+    const change = calendarChange(original, update);
+    const current = { ...original, ...update, importantNotes: 'Bring tickets' };
+    expect(current).toMatchObject({ startDate: '2027-07-03T19:45:00', endDate: '2027-07-04T00:50:00', sortOrder: 0 });
+    const restore = calendarUndoUpdate(current, change);
+    expect({ ...current, ...restore }).toEqual({ ...original, importantNotes: 'Bring tickets' });
+    expect(restore).not.toHaveProperty('title');
+    expect(restore).not.toHaveProperty('_renderDate');
+  });
+
+  it.each(['start', 'end'] as const)('removes the explicit end after undoing a resize at the %s', action => {
+    const entry = calendar(show)[0].timed[0].entry;
+    const update = changeCalendarDates(entry, action, friday, friday, 30);
+    const current = { ...show, ...update };
+    const restore = calendarUndoUpdate(current, calendarChange(show, update));
+    expect(restore).toHaveProperty('endDate', undefined);
+    const [day] = calendar({ ...current, ...restore });
+    expect(day.timed[0]).toMatchObject({ start: 1140, end: 1290, estimated: true });
+  });
+
+  it.each(['hotel', 'rental-car'] as const)('restores the independent %s departure and clears a temporary order', type => {
+    const stay = { ...show, type, endDate: '2027-07-04T10:00:00', sortOrder: 50 };
+    const entry = calendar(stay)[2].timed[0].entry;
+    const dates = changeCalendarDates(entry, 'move', '2027-07-04', saturday, -60);
+    const update = calendarUpdate([stay], entry, dates);
+    expect(update.endSortOrder).toBe(0);
+    const current = { ...stay, ...update };
+    const restore = calendarUndoUpdate(current, calendarChange(stay, update));
+    expect(restore).toHaveProperty('endSortOrder', undefined);
+    expect({ ...current, ...restore }).toEqual(stay);
+  });
+
+  it('cannot undo a removed, replaced, rescheduled or reordered event, or violate a new deadline', () => {
+    const update = { startDate: '2027-07-03T19:00:00' };
+    const change = calendarChange(show, update);
+    const current = { ...show, ...update };
+    expect(calendarUndoUpdate(undefined, change)).toBeNull();
+    expect(calendarUndoUpdate({ ...current, id: 'other' }, change)).toBeNull();
+    expect(calendarUndoUpdate({ ...current, type: 'hotel' }, change)).toBeNull();
+    expect(calendarUndoUpdate(show, change)).toBeNull();
+    expect(calendarUndoUpdate({ ...current, endDate: '2027-07-03T22:00' }, change)).toBeNull();
+    expect(calendarUndoUpdate({ ...current, sortOrder: 10 }, change)).toBeNull();
+    expect(calendarUndoUpdate({ ...current, activityBooking: { status: 'not-booked', bookBy: saturday } }, change)).toBeNull();
   });
 });
 

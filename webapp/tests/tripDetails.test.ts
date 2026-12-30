@@ -10,7 +10,7 @@ vi.mock('firebase/firestore', () => ({
   FieldPath: class { segments: string[]; constructor(...segments: string[]) { this.segments = segments; } },
 }));
 import { useTripStore } from '../src/store/useTripStore';
-import { buildCalendar, calendarSelection, calendarUpdate, changeCalendarDates } from '../src/core/calendar';
+import { buildCalendar, calendarChange, calendarSelection, calendarUndoUpdate, calendarUpdate, changeCalendarDates } from '../src/core/calendar';
 import { groupTimeline } from '../src/core/timelineDetails';
 
 const item = { id: 'walk', type: 'activity' as const, title: 'Seine walk', startDate: '2026-10-17', location: { name: 'Paris', address: '', latitude: null, longitude: null } };
@@ -95,6 +95,31 @@ describe('item image saves', () => {
 });
 
 describe('timeline editing', () => {
+  it('rolls back a failed undo and can retry to restore the original untimed timeline item in storage', async () => {
+    const refresh = vi.spyOn(useTripStore.getState(), 'refreshWeather').mockResolvedValue(undefined);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { updateItem } = useTripStore.getState();
+      const timeline = () => groupTimeline(useTripStore.getState().items, trip.dayDescriptions, ['activity']);
+      const source = buildCalendar(timeline())[0].flexible[0];
+      const update = changeCalendarDates(source, 'move', '2026-10-17', '2026-10-18', 540);
+      const change = calendarChange(item, update);
+      expect(await updateItem(item.id, update)).toBe(true);
+      const undo = () => updateItem(item.id, calendarUndoUpdate(useTripStore.getState().items[0], change)!);
+      sdk.updateDoc.mockRejectedValueOnce(new Error('Offline'));
+      expect(await undo()).toBe(false);
+      expect(buildCalendar(timeline())[1].timed[0].start).toBe(540);
+      expect(await undo()).toBe(true);
+      expect(buildCalendar(timeline())[0].flexible[0]._renderDate).toBe(item.startDate);
+      expect(timeline()[1].items).toHaveLength(0);
+      expect(sdk.updateDoc.mock.calls[2][1].items).toStrictEqual([item]);
+      expect(useTripStore.getState().trips[0].items).toEqual([item]);
+    } finally {
+      refresh.mockRestore();
+      log.mockRestore();
+    }
+  });
+
   it('saves the selected calendar range once and displays the same dates on the timeline', async () => {
     const refresh = vi.spyOn(useTripStore.getState(), 'refreshWeather').mockResolvedValue(undefined);
     try {

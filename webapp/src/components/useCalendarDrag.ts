@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { calendarSelection, calendarUpdate, changeCalendarDates, slotMinute, snapMinutes, type CalendarAction, type CalendarDates } from '../core/calendar';
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  calendarChange, calendarSelection, calendarTitle, calendarUndoUpdate, calendarUpdate, changeCalendarDates,
+  slotMinute, snapMinutes, type CalendarAction, type CalendarDates,
+} from '../core/calendar';
 import { isDayKey, type TimelineEntry } from '../core/timelineDetails';
 import { useTripStore } from '../store/useTripStore';
 
@@ -9,6 +12,14 @@ interface DragPreview {
   error?: string;
   day: string;
   action: CalendarAction;
+}
+
+interface RecentChange {
+  tripId: string;
+  sourceDay: string;
+  title: string;
+  action: CalendarAction;
+  change: ReturnType<typeof calendarChange>;
 }
 
 export function gridMinute(rect: DOMRect, y: number) {
@@ -22,26 +33,62 @@ export function useCalendarDrag(onSelect: (dates: CalendarDates) => void) {
   const [drag, setDrag] = useState<DragPreview | null>(null);
   const [selection, setSelection] = useState<CalendarDates | null>(null);
   const [message, setMessage] = useState('');
-  useEffect(() => () => session.current?.(), []);
+  const [recent, setRecent] = useState<RecentChange | null>(null);
+  const dismissUndo = useCallback(() => setRecent(null), []);
+  const operation = useRef(0);
+  useEffect(() => () => {
+    session.current?.();
+    operation.current++;
+  }, []);
   useEffect(() => {
     if (!message) return;
     const timeout = window.setTimeout(() => setMessage(''), 4000);
     return () => window.clearTimeout(timeout);
   }, [message]);
 
-  async function commit({ entry, dates, error, day }: DragPreview) {
+  async function commit({ entry, dates, error, day, action }: DragPreview, sourceDay: string) {
     if (error) return setMessage(error);
     if (!dates || (entry.startDate === dates.startDate && entry.endDate === dates.endDate)) return;
     const { currentTripId, items, updateItem, setActiveDayKey } = useTripStore.getState();
     const current = items.find(item => item.id === entry.id);
-    if (!current || current.startDate !== entry.startDate || current.endDate !== entry.endDate) {
+    if (!currentTripId || !current || current.startDate !== entry.startDate || current.endDate !== entry.endDate) {
       setMessage('This event changed. Please move it again.');
       return;
     }
-    const saved = await updateItem(entry.id, calendarUpdate(items, entry, dates));
-    if (currentTripId !== useTripStore.getState().currentTripId) return;
-    if (saved) setActiveDayKey(day);
-    else if (!useTripStore.getState().lastSaveError) setMessage('Couldn’t save the time change. Please try again.');
+    const update = calendarUpdate(items, entry, dates);
+    const change = calendarChange(current, update);
+    // A slower write must not replace the undo for a more recent drag.
+    const request = ++operation.current;
+    setRecent(null);
+    const saved = await updateItem(entry.id, update);
+    if (request !== operation.current || currentTripId !== useTripStore.getState().currentTripId) return;
+    if (saved) {
+      setActiveDayKey(day);
+      setRecent({ tripId: currentTripId, sourceDay, title: calendarTitle(entry), action, change });
+    } else if (!useTripStore.getState().lastSaveError) setMessage('Couldn’t save the time change. Please try again.');
+  }
+
+  async function undo() {
+    if (!recent || session.current) return;
+    const { tripId, sourceDay, action, change } = recent;
+    const { currentTripId, items, updateItem, setActiveDayKey } = useTripStore.getState();
+    setRecent(null);
+    if (currentTripId !== tripId) return;
+    const restore = calendarUndoUpdate(items.find(item => item.id === change.id), change);
+    if (!restore) {
+      setMessage('This event changed. Undo is no longer available.');
+      return;
+    }
+    const request = ++operation.current;
+    const saved = await updateItem(change.id, restore);
+    if (request !== operation.current || tripId !== useTripStore.getState().currentTripId) return;
+    if (saved) {
+      setActiveDayKey(sourceDay);
+      setMessage(action === 'move' ? 'Move undone' : 'Resize undone');
+    } else {
+      // The store rolls a failed write back. Allow a retry while the change still matches.
+      setRecent(recent);
+    }
   }
 
   function startDrag(event: ReactPointerEvent<HTMLButtonElement>, sourceDay: string, entry?: TimelineEntry, timed = false) {
@@ -183,7 +230,7 @@ export function useCalendarDrag(onSelect: (dates: CalendarDates) => void) {
       if (!entry) {
         const dates = started ? range : calendarSelection(anchor);
         if (dates) onSelect(dates);
-      } else if (preview) void commit(preview);
+      } else if (preview) void commit(preview, sourceDay);
     }
 
     session.current = end;
@@ -199,5 +246,5 @@ export function useCalendarDrag(onSelect: (dates: CalendarDates) => void) {
     button.addEventListener('lostpointercapture', end);
   }
 
-  return { drag, selection, startDrag, message, suppressClick };
+  return { drag, selection, startDrag, message, suppressClick, recent, undo, dismissUndo };
 }

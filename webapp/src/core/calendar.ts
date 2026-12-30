@@ -23,6 +23,15 @@ export interface CalendarDay {
   timed: CalendarBlock[];
 }
 
+/** Keep the selected date while its column is in view. Allow partial columns
+ * when scrolling between dates, including a single full-width day on phones. */
+export function calendarViewport(count: number, column: number, width: number, scrollLeft: number, selected: number) {
+  const clamp = (index: number) => Math.min(count - 1, Math.max(0, index));
+  const first = clamp(Math.round(scrollLeft / column));
+  const last = Math.max(first, clamp(Math.round((scrollLeft + width) / column) - 1));
+  return { first, last, active: selected >= first && selected <= last ? selected : first };
+}
+
 export function calendarMinutes(value?: string) {
   if (!value?.includes('T')) return null;
   const date = new Date(value);
@@ -148,15 +157,39 @@ export function calendarOrder(items: ItineraryItem[], value: string) {
   return neighbor ? timelineOrder(neighbor) : 0;
 }
 
-export function calendarUpdate(items: ItineraryItem[], entry: TimelineEntry, dates: CalendarDates): Partial<ItineraryItem> {
+type CalendarTiming = CalendarDates & Pick<ItineraryItem, 'sortOrder' | 'endSortOrder'>;
+
+export function calendarUpdate(items: ItineraryItem[], entry: TimelineEntry, dates: CalendarDates): CalendarTiming {
   const value = entry._isCheckout ? dates.endDate : dates.startDate;
   if (!value || value === entry._renderDate) return dates;
   const order = calendarOrder(items.filter(item => item.id !== entry.id), value);
   if (order === timelineOrder(entry)) return dates;
   if (entry._isCheckout) return { ...dates, endSortOrder: order };
-  const update: Partial<ItineraryItem> = { ...dates, sortOrder: order };
+  const update: CalendarTiming = { ...dates, sortOrder: order };
   if (splitStay(entry) && entry.endSortOrder == null) update.endSortOrder = timelineOrder(entry);
   return update;
+}
+
+/** Keep only the fields a drag can change. Explicit undefined clears a previously
+ * missing end time or manual order when merged by the trip store. */
+export function calendarChange(item: ItineraryItem, update: CalendarTiming) {
+  const { id, type, startDate, endDate, sortOrder, endSortOrder } = item;
+  const before = { startDate, endDate, sortOrder, endSortOrder };
+  return { id, type, before, after: { ...before, ...update } };
+}
+
+export function calendarUndoUpdate(item: ItineraryItem | undefined, change: ReturnType<typeof calendarChange>) {
+  const { id, type, before, after } = change;
+  if (!item || item.id !== id || item.type !== type ||
+      item.startDate !== after.startDate || item.endDate !== after.endDate ||
+      item.sortOrder !== after.sortOrder || item.endSortOrder !== after.endSortOrder) return null;
+  // A booking deadline edited since the move may rule out the old date.
+  if (timelineDayKey(before.startDate) !== timelineDayKey(after.startDate) &&
+      supportsActivityBooking(type) && item.activityBooking) {
+    try { validateActivityBooking(item.activityBooking, before.startDate); }
+    catch { return null; }
+  }
+  return before;
 }
 
 export function calendarTitle(entry: TimelineEntry) {
