@@ -58,6 +58,15 @@ function dateAt(key: string, minute: number) {
   return new Date(Date.parse(key) + minute * 60_000).toISOString().slice(0, 19);
 }
 
+/** Suggest an end using the same wall-clock duration as the calendar grid. */
+export function defaultEndFields(startDate: string, startTime: string, endDate = '') {
+  if (!startTime || !isDayKey(startDate)) return { date: endDate || startDate, time: '' };
+  const [hour, minute] = startTime.split(':').map(Number);
+  const end = dateAt(startDate, hour * 60 + minute + DEFAULT_DURATION_MINUTES);
+  // A same-day date alone must not turn an overnight suggestion into an end before the start.
+  return { date: endDate > startDate ? endDate : end.slice(0, 10), time: end.slice(11, 16) };
+}
+
 export function calendarEnd(item: ItineraryItem) {
   const start = calendarMinutes(item.startDate);
   if (start === null || !isDayKey(timelineDayKey(item.startDate)) || splitStay(item) || calendarMinutes(item.endDate) !== null) return item.endDate;

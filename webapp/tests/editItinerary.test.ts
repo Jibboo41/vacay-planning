@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import EditItineraryModal from '../src/components/modals/EditItineraryModal';
+import { defaultEndFields } from '../src/core/calendar';
 
 vi.mock('../src/data/api', () => ({}));
 vi.mock('../src/data/itemImages', () => ({}));
@@ -23,7 +24,7 @@ function edit(endDate?: string) {
 describe('optional itinerary end fields', () => {
   it('keeps a calendar estimate out of the edit form', () => {
     const form = edit();
-    expect(form).toContain('Add end date or time');
+    expect(form).toContain('Add end time');
     expect(form).not.toContain('item-end-date');
     expect(form).not.toContain('item-end-time');
     expect(form).not.toContain('21:30');
@@ -40,5 +41,26 @@ describe('optional itinerary end fields', () => {
     const form = edit('2027-07-03T00:00:00');
     expect(form).toMatch(/id="item-end-date"[^>]*value="2027-07-03"/);
     expect(form).toMatch(/id="item-end-time"[^>]*value="00:00"/);
+  });
+});
+
+describe('Add end time', () => {
+  it('adds 2½ hours without rounding the start time', () => {
+    expect(defaultEndFields('2027-07-02', '19:07')).toEqual({ date: '2027-07-02', time: '21:37' });
+  });
+
+  it('advances the date at midnight, including across years', () => {
+    expect(defaultEndFields('2027-07-02', '21:30')).toEqual({ date: '2027-07-03', time: '00:00' });
+    expect(defaultEndFields('2027-07-02', '22:00', '2027-07-02')).toEqual({ date: '2027-07-03', time: '00:30' });
+    expect(defaultEndFields('2027-12-31', '23:45')).toEqual({ date: '2028-01-01', time: '02:15' });
+  });
+
+  it('keeps an existing end date and only suggests the time', () => {
+    expect(defaultEndFields('2027-07-02', '09:00', '2027-07-05')).toEqual({ date: '2027-07-05', time: '11:30' });
+  });
+
+  it('distinguishes a missing start time from midnight', () => {
+    expect(defaultEndFields('2027-07-02', '')).toEqual({ date: '2027-07-02', time: '' });
+    expect(defaultEndFields('2027-07-02', '00:00')).toEqual({ date: '2027-07-02', time: '02:30' });
   });
 });

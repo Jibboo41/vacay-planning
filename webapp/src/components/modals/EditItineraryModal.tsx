@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { X, Save, Download, Loader, Plus, Utensils } from 'lucide-react';
+import { defaultEndFields } from '../../core/calendar';
 import type { ActivityBooking, ItineraryItem } from '../../core/models';
 import { parseAllTrailsUrl } from '../../data/api';
 import ItemImageField from '../ItemImageField';
@@ -47,7 +48,7 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
   const startTime = useRef<HTMLInputElement>(null);
   const [endDate, setEndDate]       = useState(initEndDate);
   const [endTime, setEndTime]       = useState(initEndTime);
-  const [endFields, setEndFields] = useState<'none' | 'date' | 'both'>(
+  const [endFields, setEndFields] = useState<'none' | 'date' | 'both' | 'addingTime'>(
     isNew || initEndTime ? 'both' : initEndDate ? 'date' : 'none',
   );
   const endLabel = type === 'flight' ? 'Landing' : 'End';
@@ -112,6 +113,13 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
     }, 1000);
     return () => clearTimeout(t);
   }, [address]);
+
+  function addEndTime() {
+    const suggested = defaultEndFields(date, startTime.current?.value ?? initTime, endDate);
+    setEndDate(suggested.date);
+    setEndTime(suggested.time);
+    setEndFields('addingTime');
+  }
 
   const handleSave = async () => {
     if (saving || imageBusy) return;
@@ -297,9 +305,8 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
             </div>
           </div>
           {endFields === 'none' ? (
-            <button type="button" className="btn btn--ghost btn--sm item-editor-add-end"
-              onClick={() => setEndFields('both')}>
-              <Plus size={15} />Add {endLabel.toLowerCase()} date or time
+            <button type="button" className="btn btn--ghost btn--sm item-editor-add-end" onClick={addEndTime}>
+              <Plus size={15} />Add end time
             </button>
           ) : <div className="item-editor-dates">
             <div className="edit-field-group">
@@ -316,7 +323,6 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
                 className="edit-field-input"
                 type="date"
                 value={effectiveEndDate}
-                autoFocus={!isNew && !initEndDate}
                 onChange={e => {
                   setEndDate(e.target.value);
                   if (!e.target.value) setEndTime('');
@@ -325,9 +331,8 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
             </div>
 
             {endFields === 'date' ? (
-              <button type="button" className="btn btn--ghost btn--sm item-editor-add-time"
-                onClick={() => setEndFields('both')}>
-                <Plus size={15} />Add {endLabel.toLowerCase()} time
+              <button type="button" className="btn btn--ghost btn--sm item-editor-add-time" onClick={addEndTime}>
+                <Plus size={15} />Add end time
               </button>
             ) : <div className="edit-field-group">
               <div className="field-label-row">
@@ -342,7 +347,7 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
                 className="edit-field-input"
                 type="time"
                 value={endTime}
-                autoFocus={!isNew && !!initEndDate && !initEndTime}
+                autoFocus={endFields === 'addingTime'}
                 onChange={e => setEndTime(e.target.value)}
               />
             </div>}
