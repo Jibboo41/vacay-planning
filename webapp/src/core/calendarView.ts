@@ -9,16 +9,22 @@ interface CalendarView {
 
 type SwipePoint = { clientX: number; clientY: number };
 
-/** A swipe must stay close to horizontal for its entire path, even if it curves back. */
-export function daySwipe({ clientX, clientY }: SwipePoint, columnWidth: number) {
-  const minimum = Math.min(200, Math.max(116, columnWidth * 0.4));
+/** Recognize a horizontal swipe or a shorter flick, once per touch on release. */
+export function daySwipe({ clientX, clientY }: SwipePoint, columnWidth: number, startedAt?: number) {
+  const minimum = Math.min(88, Math.max(56, columnWidth * 0.2));
   let cancelled = false;
-  return (point: SwipePoint) => {
+  return (point: SwipePoint, time?: number) => {
     const dx = clientX - point.clientX;
+    const distance = Math.abs(dx);
     const dy = Math.abs(clientY - point.clientY);
-    // Allow a little initial finger jitter, then reject diagonal or vertical travel.
-    if (dy > 32 || (dy >= 10 && dy * 3 > Math.abs(dx))) cancelled = true;
-    if (cancelled || Math.abs(dx) < minimum || Math.abs(dx) < 4 * dy) return 0;
+    // Once a gesture goes vertical or diagonal, curving sideways cannot change days.
+    // A natural thumb arc can drift farther vertically on a longer swipe.
+    if (dy >= 14 && distance < 2.25 * dy) cancelled = true;
+    if (cancelled || distance < 2.5 * dy) return 0;
+    // Browsers may round both timestamps to the same value for a fast flick.
+    const flick = startedAt !== undefined && time !== undefined &&
+      time >= startedAt && time - startedAt <= 160 && distance >= 44;
+    if (distance < minimum && !flick) return 0;
     return Math.sign(dx);
   };
 }

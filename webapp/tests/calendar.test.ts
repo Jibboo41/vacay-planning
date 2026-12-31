@@ -67,12 +67,28 @@ describe('scrolling through calendar dates', () => {
     expect(swipe({ clientX: 80, clientY: 490 })).toBe(0);
   });
 
-  it('ignores short and diagonal swipes, even when they end quickly', () => {
+  it('ignores small movements and diagonal flicks, even when they end quickly', () => {
     const start = { clientX: 300, clientY: 400 };
-    expect(daySwipe(start, 324)({ clientX: 232, clientY: 401 })).toBe(0);
-    expect(daySwipe(start, 324)({ clientX: 206, clientY: 373 })).toBe(0);
-    expect(daySwipe(start, 324)({ clientX: 130, clientY: 530 })).toBe(0);
-    expect(daySwipe(start, 324)({ clientX: 100, clientY: 350 })).toBe(0);
+    expect(daySwipe(start, 324, 100)({ clientX: 266, clientY: 401 }, 140)).toBe(0);
+    expect(daySwipe(start, 324, 100)({ clientX: 241, clientY: 373 }, 175)).toBe(0);
+    expect(daySwipe(start, 324, 100)({ clientX: 130, clientY: 530 }, 195)).toBe(0);
+    expect(daySwipe(start, 324, 100)({ clientX: 200, clientY: 350 }, 200)).toBe(0);
+  });
+
+  it('accepts a short, fast horizontal flick in either direction but ignores a slow drift', () => {
+    const start = { clientX: 150, clientY: 400 };
+    const left = { clientX: 98, clientY: 406 };
+    expect(daySwipe(start, 324, 300)(left, 400)).toBe(1);
+    expect(daySwipe(start, 324, 300)(left, 300)).toBe(1);
+    expect(daySwipe(start, 324, 300)({ clientX: 202, clientY: 389 }, 400)).toBe(-1);
+    expect(daySwipe(start, 324, 300)(left, 640)).toBe(0);
+    expect(daySwipe(start, 324)(left)).toBe(0);
+  });
+
+  it('accepts a natural thumb arc and allows small initial jitter', () => {
+    const swipe = daySwipe({ clientX: 295, clientY: 605 }, 324);
+    expect(swipe({ clientX: 271, clientY: 594 })).toBe(0);
+    expect(swipe({ clientX: 139, clientY: 561 })).toBe(1);
   });
 
   it('rejects a gesture that starts diagonally and curves back to its original height', () => {
@@ -81,11 +97,13 @@ describe('scrolling through calendar dates', () => {
     expect(swipe({ clientX: 118, clientY: 582 })).toBe(0);
   });
 
-  it('requires a longer swipe on a large phone than on a narrow phone', () => {
+  it('scales regular swipes to the day width with a limit for landscape phones', () => {
     const start = { clientX: 250, clientY: 400 };
-    const end = { clientX: 125, clientY: 405 };
+    const end = { clientX: 188, clientY: 405 };
     expect(daySwipe(start, 254)(end)).toBe(1);
     expect(daySwipe(start, 364)(end)).toBe(0);
+    expect(daySwipe(start, 364)({ clientX: 160, clientY: 427 })).toBe(1);
+    expect(daySwipe(start, 778)({ clientX: 160, clientY: 427 })).toBe(1);
   });
 
   it('changes one day in either direction on deliberate horizontal swipes', () => {

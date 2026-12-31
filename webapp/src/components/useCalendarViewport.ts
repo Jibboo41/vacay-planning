@@ -92,14 +92,15 @@ export function useCalendarViewport(days: CalendarDay[], tripId: string | null, 
     const onTouchStart = (event: TouchEvent) => {
       const grip = event.target instanceof Element && event.target.closest('.cal-move');
       startTop = el.scrollTop;
-      swipe = !grip && event.touches.length === 1 ? daySwipe(event.touches[0], measure(el).column) : undefined;
+      swipe = !grip && event.touches.length === 1
+        ? daySwipe(event.touches[0], measure(el).column, event.timeStamp) : undefined;
     };
     const onTouchMove = (event: TouchEvent) => {
       if (el.dataset.drag || event.touches.length !== 1) cancelSwipe();
       else swipe?.(event.touches[0]);
     };
     const onTouchEnd = (event: TouchEvent) => {
-      const direction = swipe?.(event.changedTouches[0]);
+      const direction = swipe?.(event.changedTouches[0], event.timeStamp);
       cancelSwipe();
       if (!direction || el.scrollTop !== startTop || el.dataset.drag || event.defaultPrevented) return;
       if (event.cancelable) event.preventDefault();
