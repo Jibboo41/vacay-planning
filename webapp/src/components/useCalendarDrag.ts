@@ -8,7 +8,7 @@ import { useTripStore } from '../store/useTripStore';
 
 interface DragPreview {
   entry: TimelineEntry;
-  dates?: CalendarDates;
+  dates?: ReturnType<typeof changeCalendarDates>;
   error?: string;
   day: string;
   action: CalendarAction;
@@ -51,7 +51,8 @@ export function useCalendarDrag(onSelect: (dates: CalendarDates) => void) {
     if (!dates || (entry.startDate === dates.startDate && entry.endDate === dates.endDate)) return;
     const { currentTripId, items, updateItem, setActiveDayKey } = useTripStore.getState();
     const current = items.find(item => item.id === entry.id);
-    if (!currentTripId || !current || current.startDate !== entry.startDate || current.endDate !== entry.endDate) {
+    if (!currentTripId || !current || current.startDate !== entry.startDate || current.endDate !== entry.endDate ||
+        (dates.activityBooking && current.activityBooking !== entry.activityBooking)) {
       setMessage('This event changed. Please move it again.');
       return;
     }

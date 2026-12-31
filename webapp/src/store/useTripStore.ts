@@ -5,6 +5,7 @@ import { db, auth } from '../core/firebase';
 import { listTodoCategories, normalizeTodoCategory } from '../core/todoCategories';
 import { applyAppearance, readAppearance, type Appearance } from '../core/appearance';
 import { isDayKey, MAX_DAY_DESCRIPTION_LENGTH } from '../core/timelineDetails';
+import { rescheduleBooking, supportsActivityBooking } from '../core/activityBooking';
 import { 
   collection, 
   addDoc, 
@@ -525,6 +526,9 @@ export const useTripStore = create<TripStore>((set, get) => ({
       } else {
         const timePart = movedItem.startDate.includes('T') ? movedItem.startDate.split('T')[1] : '12:00:00';
         movedItem.startDate = `${newDayKey}T${timePart}`;
+        if (getDayKey(activeItem.startDate) !== newDayKey && supportsActivityBooking(movedItem.type) && movedItem.activityBooking) {
+          movedItem.activityBooking = rescheduleBooking(movedItem.activityBooking, newDayKey);
+        }
       }
 
       const remaining = allItems.filter(i => i.id !== realActiveId);

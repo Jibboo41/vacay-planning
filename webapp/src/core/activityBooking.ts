@@ -22,6 +22,17 @@ export function bookingOpensOn(startDate: string, window?: ActivityBooking['open
   return date.toISOString().slice(0, 10);
 }
 
+/** Keep an explicit deadline unless moving the activity puts it outside the booking window. */
+export function rescheduleBooking(booking: ActivityBooking, startDate: string): ActivityBooking {
+  const day = startDate.slice(0, 10);
+  const { bookBy } = booking;
+  if (booking.status !== 'not-booked' || !bookBy || !isDayKey(bookBy) || !isDayKey(day)) return booking;
+  const opens = bookingOpensOn(day, booking.opensBefore);
+  if (opens && bookBy < opens) return { ...booking, bookBy: opens };
+  if (bookBy > day) return { ...booking, bookBy: day };
+  return booking;
+}
+
 export function bookingDateLabel(dayKey: string): string {
   return new Date(`${dayKey}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 }

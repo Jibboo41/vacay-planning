@@ -62,9 +62,9 @@
 .cal-scroll:focus-visible { outline: 2px solid var(--sys-blue); outline-offset: -2px; }
 /* Let the browser scroll hours and zoom. Only deliberate swipes change dates. */
 .cal-scroll[data-span="1"], .cal-scroll[data-span="1"] .cal-plans { touch-action: pan-y pinch-zoom; }
-/* On mobile only the day controls and a completed swipe can pan a single day.
+/* Replacing the day overview must not change a restored scroll position.
    Hidden overflow still allows programmatic movement during a drag. */
-.mobile-nav-layout .cal-scroll[data-span="1"] { overflow-x: hidden; }
+.mobile-nav-layout .cal-scroll[data-span="1"] { overflow-x: hidden; overflow-anchor: none; }
 .desktop-nav-layout .cal-scroll[data-span="1"]:not([data-drag]) { scroll-snap-type: x mandatory; }
 .desktop-nav-layout .cal-scroll[data-span="1"] .cal-day {
   scroll-snap-align: none start;
@@ -120,6 +120,10 @@
   background: var(--sys-bg-elevated);
   border-bottom: 1px solid var(--border-strong);
 }
+/* Stack the headers in one column so the tallest day still sets the height.
+   Revealing adjacent days during a drag then leaves the hour grid in place. */
+.cal-flexible[data-single] .cal-row > :not(.cal-gutter) { grid-area: 1 / 2; }
+.cal-flexible[data-single] .cal-row > :not(.cal-gutter, [data-selected]) { visibility: hidden; }
 .cal-overviews > :not(.cal-gutter) { padding: 4px 5px; }
 .cal-overview {
   display: flex;
@@ -379,9 +383,13 @@
   box-shadow: 0 4px 18px rgb(0 0 0 / .16);
 }
 .cal-undo > span {
+  min-width: 0;
   max-width: 310px;
   margin-right: 14px;
   font-weight: 500;
+}
+.cal-undo > span > span {
+  display: block;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

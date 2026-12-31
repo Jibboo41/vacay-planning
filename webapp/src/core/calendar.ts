@@ -1,6 +1,6 @@
 import { formatTimelineDayLabel, groupTimeline, isDayKey, timelineDayKey, timelineOrder, type DayGroup, type TimelineEntry } from './timelineDetails';
 import type { ItineraryItem } from './models';
-import { supportsActivityBooking, validateActivityBooking } from './activityBooking';
+import { rescheduleBooking, supportsActivityBooking, validateActivityBooking } from './activityBooking';
 
 const DEFAULT_DURATION_MINUTES = 150;
 const DAY = 24 * 60;
@@ -23,8 +23,7 @@ export interface CalendarDay {
   timed: CalendarBlock[];
 }
 
-/** Keep the selected date while its column is in view. Allow partial columns
- * when scrolling between dates, including a single full-width day on phones. */
+/** Keep the selected date while its column is in view, allowing partial columns. */
 export function calendarViewport(count: number, column: number, width: number, scrollLeft: number, selected: number) {
   const clamp = (index: number) => Math.min(count - 1, Math.max(0, index));
   const first = clamp(Math.round(scrollLeft / column));
@@ -75,6 +74,7 @@ export function calendarEnd(item: ItineraryItem) {
 
 export type CalendarAction = 'move' | 'start' | 'end';
 export type CalendarDates = Pick<ItineraryItem, 'startDate' | 'endDate'>;
+type CalendarAdjustment = CalendarDates & Pick<ItineraryItem, 'activityBooking'>;
 export const SNAP_MINUTES = 15;
 export const snapMinutes = (minutes: number) => Math.round(minutes / SNAP_MINUTES) * SNAP_MINUTES;
 export const slotMinute = (minutes: number) => Math.max(0, Math.min(DAY - SNAP_MINUTES, snapMinutes(minutes)));
@@ -108,7 +108,7 @@ export function selectionBlock(selection: CalendarDates, day: string) {
 /** The delta is relative to the grabbed segment, including for overnight events. */
 export function changeCalendarDates(
   entry: TimelineEntry, action: CalendarAction, sourceDay: string, targetDay: string, minuteDelta: number | null,
-): CalendarDates {
+): CalendarAdjustment {
   const { startDate, endDate } = entry;
   if (!isDayKey(sourceDay) || !isDayKey(targetDay)) throw new Error('Choose a valid date.');
   const days = dayOffset(sourceDay, targetDay);
@@ -119,7 +119,7 @@ export function changeCalendarDates(
     return dateAt(timelineDayKey(value), (minute ?? 0) + delta);
   };
   if (!delta && (minuteDelta === null || calendarMinutes(entry._renderDate) !== null)) return { startDate, endDate };
-  const dates: CalendarDates = { startDate, endDate };
+  const dates: CalendarAdjustment = { startDate, endDate };
   if (splitStay(entry)) {
     // A checkout/return is its own stop, not a continuation of a multi-day block.
     if (entry._isCheckout && endDate) dates.endDate = shift(endDate, minuteDelta !== null);
@@ -151,7 +151,9 @@ export function changeCalendarDates(
     throw new Error('The end must be after the start.');
   }
   if (start !== timelineDayKey(startDate) && supportsActivityBooking(entry.type) && entry.activityBooking) {
-    validateActivityBooking(entry.activityBooking, dates.startDate);
+    const booking = rescheduleBooking(entry.activityBooking, dates.startDate);
+    validateActivityBooking(booking, dates.startDate);
+    if (booking !== entry.activityBooking) dates.activityBooking = booking;
   }
   return dates;
 }
@@ -166,9 +168,9 @@ export function calendarOrder(items: ItineraryItem[], value: string) {
   return neighbor ? timelineOrder(neighbor) : 0;
 }
 
-type CalendarTiming = CalendarDates & Pick<ItineraryItem, 'sortOrder' | 'endSortOrder'>;
+type CalendarTiming = CalendarAdjustment & Pick<ItineraryItem, 'sortOrder' | 'endSortOrder'>;
 
-export function calendarUpdate(items: ItineraryItem[], entry: TimelineEntry, dates: CalendarDates): CalendarTiming {
+export function calendarUpdate(items: ItineraryItem[], entry: TimelineEntry, dates: CalendarAdjustment): CalendarTiming {
   const value = entry._isCheckout ? dates.endDate : dates.startDate;
   if (!value || value === entry._renderDate) return dates;
   const order = calendarOrder(items.filter(item => item.id !== entry.id), value);
@@ -184,19 +186,24 @@ export function calendarUpdate(items: ItineraryItem[], entry: TimelineEntry, dat
 export function calendarChange(item: ItineraryItem, update: CalendarTiming) {
   const { id, type, startDate, endDate, sortOrder, endSortOrder } = item;
   const before = { startDate, endDate, sortOrder, endSortOrder };
-  return { id, type, before, after: { ...before, ...update } };
+  const previousBookBy = update.activityBooking && item.activityBooking?.bookBy;
+  return { id, type, before, after: { ...before, ...update }, previousBookBy };
 }
 
-export function calendarUndoUpdate(item: ItineraryItem | undefined, change: ReturnType<typeof calendarChange>) {
-  const { id, type, before, after } = change;
+export function calendarUndoUpdate(item: ItineraryItem | undefined, change: ReturnType<typeof calendarChange>): CalendarTiming | null {
+  const { id, type, before, after, previousBookBy } = change;
   if (!item || item.id !== id || item.type !== type ||
       item.startDate !== after.startDate || item.endDate !== after.endDate ||
       item.sortOrder !== after.sortOrder || item.endSortOrder !== after.endSortOrder) return null;
-  // A booking deadline edited since the move may rule out the old date.
+  // Restore only a deadline this drag changed. Keep subsequent booking edits.
   if (timelineDayKey(before.startDate) !== timelineDayKey(after.startDate) &&
       supportsActivityBooking(type) && item.activityBooking) {
-    try { validateActivityBooking(item.activityBooking, before.startDate); }
+    const current = item.activityBooking;
+    const booking = previousBookBy && current.status === 'not-booked' && current.bookBy === after.activityBooking?.bookBy
+      ? { ...current, bookBy: previousBookBy } : current;
+    try { validateActivityBooking(booking, before.startDate); }
     catch { return null; }
+    if (booking !== current) return { ...before, activityBooking: booking };
   }
   return before;
 }

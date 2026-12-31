@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, GripVertical, List, Pin, Plus, Undo2, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTripStore } from '../store/useTripStore';
+import { bookingDateLabel } from '../core/activityBooking';
 import {
   adjacentDate, buildCalendar, calendarSelection, calendarTitle, MIN_BLOCK_MINUTES, selectionBlock,
   slotMinute, SNAP_MINUTES, splitStay, type CalendarBlock, type CalendarDates,
@@ -36,12 +37,14 @@ function CalendarUndo({ controls, hidden }: { controls: CalendarControls; hidden
   }, [recent, paused, dismissUndo]);
 
   if (!recent) return null;
+  const bookBy = recent.change.after.activityBooking?.bookBy;
   return (
     <div className="cal-feedback cal-undo" hidden={hidden}
       onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
       <span role="status" aria-atomic="true" title={recent.title}>
-        {recent.action === 'move' ? 'Moved' : 'Resized'} <strong>{recent.title}</strong>
+        <span>{recent.action === 'move' ? 'Moved' : 'Resized'} <strong>{recent.title}</strong></span>
+        {bookBy && <span>Book by {bookingDateLabel(bookBy)}</span>}
       </span>
       <button type="button" className="cal-undo__action" onClick={undo}><Undo2 size={16} />Undo</button>
       <button type="button" aria-label="Dismiss undo" onClick={dismissUndo}><X size={16} /></button>
@@ -191,8 +194,6 @@ export default function CalendarScreen() {
   const { currentTripId, items, activeFilters, dayDescriptions, setActiveDayKey, setEditingItem, openAddMenu, showAllFilters } = useTripStore();
   const days = useMemo(() => buildCalendar(groupTimeline(items, dayDescriptions, activeFilters)),
     [items, dayDescriptions, activeFilters]);
-  const { scroller, mobile, span, setSpan, selected, selectedDate, first, last, jump, onScroll } =
-    useCalendarViewport(days, currentTripId, hourHeight);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [overviewDay, setOverviewDay] = useState<string | null>(null);
   const preview = items.find(item => item.id === previewId);
@@ -203,6 +204,8 @@ export default function CalendarScreen() {
   }
   const controls = useCalendarDrag(selectTime);
   const { drag, selection, message } = controls;
+  const { scroller, mobile, span, setSpan, selected, selectedDate, gridDays, first, last, jump, onScroll } =
+    useCalendarViewport(days, currentTripId, hourHeight, !!(drag || selection));
   const original = drag && items.find(item => item.id === drag.entry.id);
   const proposed = original && drag?.dates && { ...original, ...drag.dates };
   const proposedDays = proposed ? buildCalendar(groupTimeline([proposed], {}, [proposed.type])) : [];
@@ -257,22 +260,22 @@ export default function CalendarScreen() {
       </div> : <>
         <div className="cal-scroll" ref={scroller} onScroll={onScroll} role="region" aria-label="Trip schedule" tabIndex={0}
           data-span={span} data-drag={selection ? 'select' : drag?.action}>
-          <div className="cal-grid" style={{ '--days': days.length, '--span': Math.min(days.length, span), '--hour': `${hourHeight}px` } as CSSProperties}>
+          <div className="cal-grid" style={{ '--days': gridDays.length, '--span': Math.min(gridDays.length, span), '--hour': `${hourHeight}px` } as CSSProperties}>
             <div className="cal-row cal-head">
               <div className="cal-gutter">Time</div>
-              {days.map(day => (
+              {gridDays.map(day => (
                 <button key={day.dateKey} type="button" className="cal-date" aria-label={day.label} data-date={day.dateKey}
                   aria-current={day.dateKey === (drag?.day || selectedDate) ? 'date' : undefined} onClick={() => setActiveDayKey(day.dateKey)}>
                   {formatTimelineDayLabel(day.dateKey, true)}
                 </button>
               ))}
             </div>
-            <div className="cal-flexible">
+            <div className="cal-flexible" data-single={gridDays.length === 1 || undefined}>
               <div className="cal-row cal-overviews">
                 <div className="cal-gutter">Overview</div>
                 {days.map(({ dateKey, label }) => {
                   const text = dayDescriptions[dateKey];
-                  return <div key={dateKey}>
+                  return <div key={dateKey} data-selected={dateKey === selectedDate || undefined}>
                     {currentTripId && isDayKey(dateKey) && <button type="button" className="cal-overview"
                       aria-label={`${text ? 'Edit' : 'Add'} day overview for ${label}`} aria-haspopup="dialog"
                       onClick={() => { setActiveDayKey(dateKey); setOverviewDay(dateKey); }}>
@@ -283,7 +286,7 @@ export default function CalendarScreen() {
               </div>
               {hasFlexible && <div className="cal-row cal-untimed">
                 <div className="cal-gutter">Any time</div>
-                {days.map(day => <div className="cal-plans" key={day.dateKey}>
+                {days.map(day => <div className="cal-plans" key={day.dateKey} data-selected={day.dateKey === selectedDate || undefined}>
                   {day.flexible.map(entry => <EventButton key={timelineEntryId(entry)} entry={entry} date={day.dateKey} controls={controls}
                     onOpen={() => openEvent(entry, day.dateKey)} />)}
                   {proposedDays.find(d => d.dateKey === day.dateKey)?.flexible.some(showDrop) &&
@@ -295,7 +298,7 @@ export default function CalendarScreen() {
               <div className="cal-gutter">
                 {Array.from({ length: 24 }, (_, hour) => <span key={hour}>{compactTime(formatTime(hour * 60))}</span>)}
               </div>
-              {days.map(day => (
+              {gridDays.map(day => (
                 <section aria-label={day.label} key={day.dateKey} className={`cal-day${day.dateKey === selectedDate ? ' cal-day--selected' : ''}`}>
                   {isDayKey(day.dateKey) && <TimeSlots day={day.dateKey} controls={controls} onSelect={selectTime} />}
                   {day.timed.map(block => <EventButton key={timelineEntryId(block.entry)} entry={block.entry} block={block} date={day.dateKey} controls={controls}

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { X, Save, Download, Loader, Plus, Utensils } from 'lucide-react';
 import { defaultEndFields } from '../../core/calendar';
-import type { ActivityBooking, ItineraryItem } from '../../core/models';
+import type { ItineraryItem } from '../../core/models';
 import { parseAllTrailsUrl } from '../../data/api';
 import ItemImageField from '../ItemImageField';
 import ImportantNotesField from '../ImportantNotesField';
@@ -9,7 +9,7 @@ import { uploadItemImage } from '../../data/itemImages';
 import { validateImageUrl } from '../../core/timelineDetails';
 import { useTripStore } from '../../store/useTripStore';
 import ActivityBookingFields from '../ActivityBookingFields';
-import { supportsActivityBooking, validateActivityBooking } from '../../core/activityBooking';
+import { rescheduleBooking, supportsActivityBooking, validateActivityBooking } from '../../core/activityBooking';
 
 interface EditItineraryModalProps {
   item: ItineraryItem;
@@ -34,7 +34,6 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
   const [imageBusy, setImageBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const [activityBooking, setActivityBooking] = useState<ActivityBooking | undefined>(item.activityBooking);
 
   const [groupId] = useState(item.groupId || '');
   const [sortOrder] = useState<number | undefined>(item.sortOrder);
@@ -45,6 +44,11 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
   const [title, setTitle]           = useState(item.title);
   const [type, setType]             = useState((item.type as string) === 'hike' ? 'hiking' : item.type);
   const [date, setDate]             = useState(initDate);
+  // Derive from the last explicit booking edit so trying a date and switching
+  // back restores the original deadline. Manual deadlines still get validated.
+  const [bookingDraft, setBookingDraft] = useState({ value: item.activityBooking, date: initDate });
+  const activityBooking = bookingDraft.value && date !== bookingDraft.date
+    ? rescheduleBooking(bookingDraft.value, date) : bookingDraft.value;
   const startTime = useRef<HTMLInputElement>(null);
   const [endDate, setEndDate]       = useState(initEndDate);
   const [endTime, setEndTime]       = useState(initEndTime);
@@ -354,7 +358,8 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
           </div>}
 
           <ImportantNotesField value={importantNotes} onChange={setImportantNotes} />
-          {supportsActivityBooking(type) && <ActivityBookingFields value={activityBooking} startDate={date || item.startDate} onChange={setActivityBooking} />}
+          {supportsActivityBooking(type) && <ActivityBookingFields value={activityBooking} startDate={date || item.startDate}
+            onChange={value => setBookingDraft({ value, date })} />}
           {type === 'note' ? (
             <div className="edit-field-group" style={{ marginBottom: 0 }}>
               <label className="edit-field-label">Note Content</label>

@@ -95,6 +95,20 @@ describe('item image saves', () => {
 });
 
 describe('timeline editing', () => {
+  it('updates the booking deadline when dragging an activity to the next day on the timeline', async () => {
+    const refresh = vi.spyOn(useTripStore.getState(), 'refreshWeather').mockResolvedValue(undefined);
+    try {
+      const activityBooking = {
+        status: 'not-booked' as const, opensBefore: { amount: 2, unit: 'weeks' as const }, bookBy: '2026-10-03',
+      };
+      useTripStore.setState({ items: [{ ...item, activityBooking }] });
+      await useTripStore.getState().reorderItems(item.id, null, '2026-10-18');
+      const expected = { ...activityBooking, bookBy: '2026-10-04' };
+      expect(useTripStore.getState().items[0].activityBooking).toEqual(expected);
+      expect(sdk.updateDoc.mock.calls[0][1].items[0].activityBooking).toEqual(expected);
+    } finally { refresh.mockRestore(); }
+  });
+
   it('rolls back a failed undo and can retry to restore the original untimed timeline item in storage', async () => {
     const refresh = vi.spyOn(useTripStore.getState(), 'refreshWeather').mockResolvedValue(undefined);
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});

@@ -117,7 +117,7 @@ describe('scrolling through calendar dates', () => {
     expect(calendarViewport(10, 180, 540, 540, 2)).toEqual({ first: 3, last: 5, active: 3 });
   });
 
-  it('switches days halfway through a single-day swipe', () => {
+  it('switches days halfway across a full-width column on desktop', () => {
     expect(calendarViewport(8, 324, 324, 161, 0)).toEqual({ first: 0, last: 0, active: 0 });
     expect(calendarViewport(8, 324, 324, 163, 0)).toEqual({ first: 1, last: 1, active: 1 });
     expect(calendarViewport(8, 324, 324, 161, 1).active).toBe(0);
@@ -339,11 +339,50 @@ describe('calendar drag and resize', () => {
     expect(() => changeCalendarDates(end.timed[0].entry, 'move', end.dateKey, friday, 0)).toThrow(/after the start/);
   });
 
-  it('rejects invalid days, crossed edges, and booking deadline conflicts', () => {
+  it('moves an opening-day deadline with the activity and undoes both without overwriting a newer link', () => {
+    const activityBooking = {
+      status: 'not-booked' as const, opensBefore: { amount: 90, unit: 'days' as const },
+      bookBy: '2027-04-03', url: 'https://example.com/show',
+    };
+    const original = { ...show, activityBooking };
+    const source = calendar(original)[0].timed[0].entry;
+    const update = calendarUpdate([original], source, changeCalendarDates(source, 'move', friday, saturday, null));
+    expect(update.startDate).toBe('2027-07-03T19:00:00');
+    expect(update.activityBooking).toEqual({ ...activityBooking, bookBy: '2027-04-04' });
+    const change = calendarChange(original, update);
+    const current = { ...original, ...update, activityBooking: { ...update.activityBooking!, url: 'https://example.com/new' } };
+    expect(calendarUndoUpdate(current, change)).toMatchObject({
+      startDate: original.startDate, activityBooking: { ...activityBooking, url: 'https://example.com/new' },
+    });
+    const edited = { ...current, activityBooking: { ...current.activityBooking, bookBy: '2027-05-02' } };
+    expect(calendarUndoUpdate(edited, change)).not.toHaveProperty('activityBooking');
+    expect(calendarUndoUpdate({ ...current, activityBooking: { status: 'booked' } }, change)).not.toHaveProperty('activityBooking');
+  });
+
+  it('leaves valid or missing deadlines alone and handles a move to an earlier date', () => {
+    const activityBooking = { status: 'not-booked' as const, bookBy: friday };
+    const pending = { ...entry, activityBooking };
+    expect(changeCalendarDates(pending, 'move', friday, saturday, 0)).not.toHaveProperty('activityBooking');
+    const noDeadline = { ...activityBooking, bookBy: undefined, opensBefore: { amount: 1, unit: 'months' as const } };
+    expect(changeCalendarDates({ ...entry, activityBooking: noDeadline }, 'move', friday, saturday, 0)).not.toHaveProperty('activityBooking');
+    const earlier = changeCalendarDates(pending, 'move', friday, '2027-07-01', null);
+    expect(earlier.activityBooking?.bookBy).toBe('2027-07-01');
+    expect(calendarUndoUpdate({ ...pending, ...earlier }, calendarChange(pending, earlier))?.activityBooking).toEqual(activityBooking);
+  });
+
+  it('uses the recalculated opening date when moving across the end of a month', () => {
+    const activityBooking = { status: 'not-booked' as const, opensBefore: { amount: 1, unit: 'months' as const }, bookBy: '2028-02-29' };
+    const startDate = '2028-03-31T19:00:00';
+    const source = { ...entry, startDate, _renderDate: startDate, activityBooking };
+    const moved = changeCalendarDates(source, 'move', '2028-03-31', '2028-04-01', 0);
+    expect(moved.activityBooking?.bookBy).toBe('2028-03-01');
+  });
+
+  it('rejects invalid days, crossed edges, and malformed deadlines', () => {
     expect(() => changeCalendarDates(entry, 'move', friday, '2027-07-32', 0)).toThrow(/valid date/);
     expect(() => changeCalendarDates(entry, 'end', friday, friday, -150)).toThrow(/after the start/);
     expect(() => changeCalendarDates(entry, 'start', friday, friday, 165)).toThrow(/after the start/);
-    const activityBooking = { status: 'not-booked' as const, bookBy: friday };
+    const activityBooking = { status: 'not-booked' as const, bookBy: '2027-06-31' };
     expect(() => changeCalendarDates({ ...entry, activityBooking }, 'move', friday, '2027-07-01', null)).toThrow(/book-by/);
   });
 });
