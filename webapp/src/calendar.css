@@ -65,11 +65,11 @@
 /* On mobile only the day controls and a completed swipe can pan a single day.
    Hidden overflow still allows programmatic movement during a drag. */
 .mobile-nav-layout .cal-scroll[data-span="1"] { overflow-x: hidden; }
-.desktop-nav-layout .cal-scroll[data-span="1"]:not([data-drag]),
-.cal-scroll[data-span="2"]:not([data-drag]) { scroll-snap-type: x mandatory; }
-.desktop-nav-layout .cal-scroll[data-span="1"] .cal-day,
-.cal-scroll[data-span="2"] .cal-day { scroll-snap-align: none start; }
-.desktop-nav-layout .cal-scroll[data-span="1"] .cal-day { scroll-snap-stop: always; }
+.desktop-nav-layout .cal-scroll[data-span="1"]:not([data-drag]) { scroll-snap-type: x mandatory; }
+.desktop-nav-layout .cal-scroll[data-span="1"] .cal-day {
+  scroll-snap-align: none start;
+  scroll-snap-stop: always;
+}
 .cal-scroll::-webkit-scrollbar:horizontal { height: 10px; }
 .cal-scroll::-webkit-scrollbar-thumb:horizontal { background: var(--surface-selected); }
 .cal-grid {

@@ -50,18 +50,31 @@ export function useCalendarViewport(days: CalendarDay[], tripId: string | null, 
     };
   }, []);
 
+  function jump(index: number) {
+    const el = scroller.current;
+    if (!el || !days[index]) return;
+    const { column } = measure(el);
+    el.scrollLeft = column * index;
+    setActiveDayKey(days[index].dateKey);
+  }
+
+  const scrollDay = useEffectEvent((direction: number) => {
+    const el = scroller.current;
+    if (!el || !direction) return;
+    // Commit a mobile swipe on release. A vertical pan can interrupt a smooth
+    // scroll before the new date becomes active.
+    if (mobile) return jump(selected + direction);
+    const { column } = measure(el);
+    el.scrollTo({
+      left: (Math.round(el.scrollLeft / column) + direction) * column,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  });
+
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el || span !== 1 || days.length < 2) return;
     const step = dayWheelGesture();
-    const scrollDay = (direction: number) => {
-      if (!direction) return;
-      const { column } = measure(el);
-      el.scrollTo({
-        left: (Math.round(el.scrollLeft / column) + direction) * column,
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-      });
-    };
     const onWheel = (event: WheelEvent) => {
       if (el.dataset.drag || event.ctrlKey || event.defaultPrevented || !event.cancelable) return;
       const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
@@ -117,14 +130,6 @@ export function useCalendarViewport(days: CalendarDay[], tripId: string | null, 
     const { first, last, active } = calendarViewport(days.length, column, width, el.scrollLeft, selected);
     if (view.first !== first || view.last !== last) setView({ first, last });
     if (!el.dataset.drag && active !== selected) setActiveDayKey(days[active].dateKey);
-  }
-
-  function jump(index: number) {
-    const el = scroller.current;
-    if (!el || !days[index]) return;
-    const { column } = measure(el);
-    el.scrollLeft = column * index;
-    setActiveDayKey(days[index].dateKey);
   }
 
   useLayoutEffect(() => {

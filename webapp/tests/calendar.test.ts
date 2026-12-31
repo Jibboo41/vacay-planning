@@ -35,7 +35,7 @@ describe('remembering the calendar view', () => {
       saveCalendarView('paris', second);
       expect(readCalendarView('london')).toEqual(view);
       expect(readCalendarView('paris')).toEqual(second);
-      const phone = { ...view, span: 2, offset: -1 };
+      const phone = { ...view, span: 2, offset: -0.35 };
       saveCalendarView('london', phone);
       expect(readCalendarView('london')).toEqual(phone);
       saveCalendarView('london', { ...view, span: 1, offset: 0 });

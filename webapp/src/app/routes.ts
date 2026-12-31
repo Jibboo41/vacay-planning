@@ -31,20 +31,19 @@ export interface AppRoute {
   label: string;
   description: string;
   icon: LucideIcon;
-  primary: boolean;
 }
 
 export const APP_ROUTES: readonly AppRoute[] = [
-  { key: 'timeline', path: '/timeline', label: 'Timeline', description: 'Itinerary timeline', icon: ListTree, primary: true },
-  { key: 'calendar', path: '/calendar', label: 'Calendar', description: 'Calendar view', icon: CalendarDays, primary: false },
-  { key: 'map', path: '/map', label: 'Map', description: 'Destinations map', icon: Compass, primary: true },
-  { key: 'summary', path: '/summary', label: 'Summary', description: 'Trip summary outline', icon: BookOpen, primary: false },
-  { key: 'todo', path: '/todo', label: 'To-do', description: 'Trip to-do list', icon: CheckSquare, primary: true },
-  { key: 'costs', path: '/costs', label: 'Costs', description: 'Cost tracker', icon: DollarSign, primary: true },
-  { key: 'weather', path: '/weather', label: 'Weather', description: 'Weather forecast', icon: CloudSun, primary: false },
-  { key: 'notes', path: '/notes', label: 'Notes', description: 'Trip notes', icon: StickyNote, primary: false },
-  { key: 'packing', path: '/packing', label: 'Packing', description: 'Packing list', icon: Luggage, primary: false },
-  { key: 'cards', path: '/cards', label: 'Cards', description: 'Credit card strategy', icon: CreditCard, primary: false },
+  { key: 'timeline', path: '/timeline', label: 'Timeline', description: 'Itinerary timeline', icon: ListTree },
+  { key: 'calendar', path: '/calendar', label: 'Calendar', description: 'Calendar view', icon: CalendarDays },
+  { key: 'map', path: '/map', label: 'Map', description: 'Destinations map', icon: Compass },
+  { key: 'summary', path: '/summary', label: 'Summary', description: 'Trip summary outline', icon: BookOpen },
+  { key: 'todo', path: '/todo', label: 'To-do', description: 'Trip to-do list', icon: CheckSquare },
+  { key: 'costs', path: '/costs', label: 'Costs', description: 'Cost tracker', icon: DollarSign },
+  { key: 'weather', path: '/weather', label: 'Weather', description: 'Weather forecast', icon: CloudSun },
+  { key: 'notes', path: '/notes', label: 'Notes', description: 'Trip notes', icon: StickyNote },
+  { key: 'packing', path: '/packing', label: 'Packing', description: 'Packing list', icon: Luggage },
+  { key: 'cards', path: '/cards', label: 'Cards', description: 'Credit card strategy', icon: CreditCard },
 ] as const;
 
 export function findRoute(pathname: string): AppRoute | undefined {
@@ -78,3 +77,10 @@ export function withTimelineAddAction(routes: readonly AppRoute[]): NavEntry[] {
 export function isAppRoute(entry: NavEntry): entry is AppRoute {
   return 'path' in entry;
 }
+
+// The desktop rail follows APP_ROUTES. Only the mobile tab bar uses this order.
+const MOBILE_TAB_KEYS: readonly AppRouteKey[] = ['timeline', 'calendar', 'todo', 'map'];
+export const MOBILE_TABS = withTimelineAddAction(
+  MOBILE_TAB_KEYS.map(key => APP_ROUTES.find(route => route.key === key)!),
+);
+export const MORE_ROUTES = APP_ROUTES.filter(route => !MOBILE_TAB_KEYS.includes(route.key));

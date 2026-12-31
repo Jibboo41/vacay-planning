@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Map as MapIcon, MoreHorizontal, Settings, X } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { APP_ROUTES, findRoute, isAppRoute, withTimelineAddAction } from '../app/routes';
+import { findRoute, isAppRoute, MOBILE_TABS, MORE_ROUTES } from '../app/routes';
 import { useTripStore } from '../store/useTripStore';
 
 export default function TabBar() {
@@ -13,16 +13,14 @@ export default function TabBar() {
   const openAddMenu = useTripStore(state => state.openAddMenu);
   const hasTrip = useTripStore(state => !!state.currentTripId);
   const [moreOpen, setMoreOpen] = useState(false);
-  const primaryEntries = withTimelineAddAction(APP_ROUTES.filter(route => route.primary));
-  const secondaryRoutes = APP_ROUTES.filter(route => !route.primary);
   const currentRoute = findRoute(location.pathname);
-  const moreActive = (!!currentRoute && !currentRoute.primary) || location.pathname === '/trips';
+  const moreActive = MORE_ROUTES.some(route => route.key === currentRoute?.key) || location.pathname === '/trips';
 
   return (
     <>
       <nav className="mobile-tab-bar" aria-label="Primary">
         <ul className="mobile-tab-bar__list">
-          {primaryEntries.map(entry => {
+          {MOBILE_TABS.map(entry => {
             const Icon = entry.icon;
 
             if (!isAppRoute(entry)) {
@@ -114,7 +112,7 @@ export default function TabBar() {
             </div>
 
             <div className="mobile-more-sheet__grid">
-              {secondaryRoutes.map(route => {
+              {MORE_ROUTES.map(route => {
                 const Icon = route.icon;
                 const active = currentRoute?.key === route.key;
 
