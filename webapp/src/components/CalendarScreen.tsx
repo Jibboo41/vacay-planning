@@ -20,7 +20,7 @@ const clock = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit', 
 const formatTime = (minute: number) => clock.format(new Date(minute * 60_000));
 const compactTime = (text: string) => text.replace(/:00(?=\s*[AP]M)/gi, '');
 const hourHeight = 66;
-const mobileViews = [[1, 'Day'], [3, 'Multi-day']] as const;
+const mobileViews = [[1, 'Day'], [2, '2 days']] as const;
 const desktopViews = [[1, 'Day'], [3, '3 days'], [7, 'Week']] as const;
 type CalendarControls = ReturnType<typeof useCalendarDrag>;
 

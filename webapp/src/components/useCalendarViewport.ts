@@ -1,7 +1,7 @@
 import { useContext, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { MobileLayoutContext } from '../app/layout';
 import { calendarViewport, type CalendarDay } from '../core/calendar';
-import { daySwipe, dayWheelGesture, readCalendarView, saveCalendarView } from '../core/calendarView';
+import { calendarSpan, daySwipe, dayWheelGesture, readCalendarView, saveCalendarView } from '../core/calendarView';
 import { useTripStore } from '../store/useTripStore';
 
 function measure(scroll: HTMLElement) {
@@ -22,7 +22,7 @@ export function useCalendarViewport(days: CalendarDay[], tripId: string | null, 
   const [saved] = useState(() => readCalendarView(tripId));
   const mobile = useContext(MobileLayoutContext);
   const [preferredSpan, setSpan] = useState(() => saved?.span ?? (window.innerWidth < 650 ? 1 : window.innerWidth < 1100 ? 3 : 7));
-  const span = mobile && preferredSpan === 7 ? 3 : preferredSpan;
+  const span = calendarSpan(preferredSpan, mobile);
   const activeDayKey = useTripStore(state => state.activeDayKey);
   const setActiveDayKey = useTripStore(state => state.setActiveDayKey);
   const selected = Math.max(0, days.findIndex(day => day.dateKey === activeDayKey));
@@ -73,10 +73,12 @@ export function useCalendarViewport(days: CalendarDay[], tripId: string | null, 
     };
 
     let swipe: ReturnType<typeof daySwipe> | undefined;
+    let startTop = 0;
     const cancelSwipe = () => { swipe = undefined; };
     const onTouchStart = (event: TouchEvent) => {
       const grip = event.target instanceof Element && event.target.closest('.cal-move');
-      swipe = !grip && event.touches.length === 1 ? daySwipe(event.touches[0]) : undefined;
+      startTop = el.scrollTop;
+      swipe = !grip && event.touches.length === 1 ? daySwipe(event.touches[0], measure(el).column) : undefined;
     };
     const onTouchMove = (event: TouchEvent) => {
       if (el.dataset.drag || event.touches.length !== 1) cancelSwipe();
@@ -85,7 +87,7 @@ export function useCalendarViewport(days: CalendarDay[], tripId: string | null, 
     const onTouchEnd = (event: TouchEvent) => {
       const direction = swipe?.(event.changedTouches[0]);
       cancelSwipe();
-      if (!direction || el.dataset.drag || event.defaultPrevented) return;
+      if (!direction || el.scrollTop !== startTop || el.dataset.drag || event.defaultPrevented) return;
       if (event.cancelable) event.preventDefault();
       scrollDay(direction);
     };
@@ -94,12 +96,17 @@ export function useCalendarViewport(days: CalendarDay[], tripId: string | null, 
     el.addEventListener('touchmove', onTouchMove, { passive: true });
     el.addEventListener('touchend', onTouchEnd);
     el.addEventListener('touchcancel', cancelSwipe);
+    // Scrolling (including the nested Any time row) claims the entire touch sequence.
+    el.addEventListener('scroll', cancelSwipe, true);
+    el.addEventListener('pointercancel', cancelSwipe);
     return () => {
       el.removeEventListener('wheel', onWheel);
       el.removeEventListener('touchstart', onTouchStart);
       el.removeEventListener('touchmove', onTouchMove);
       el.removeEventListener('touchend', onTouchEnd);
       el.removeEventListener('touchcancel', cancelSwipe);
+      el.removeEventListener('scroll', cancelSwipe, true);
+      el.removeEventListener('pointercancel', cancelSwipe);
     };
   }, [span, days.length]);
 

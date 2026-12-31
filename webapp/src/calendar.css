@@ -62,17 +62,21 @@
 .cal-scroll:focus-visible { outline: 2px solid var(--sys-blue); outline-offset: -2px; }
 /* Let the browser scroll hours and zoom. Only deliberate swipes change dates. */
 .cal-scroll[data-span="1"], .cal-scroll[data-span="1"] .cal-plans { touch-action: pan-y pinch-zoom; }
-.cal-scroll[data-span="1"]:not([data-drag]) { scroll-snap-type: x mandatory; }
-.cal-scroll[data-span="1"] .cal-day {
-  scroll-snap-align: none start;
-  scroll-snap-stop: always;
-}
+/* On mobile only the day controls and a completed swipe can pan a single day.
+   Hidden overflow still allows programmatic movement during a drag. */
+.mobile-nav-layout .cal-scroll[data-span="1"] { overflow-x: hidden; }
+.desktop-nav-layout .cal-scroll[data-span="1"]:not([data-drag]),
+.cal-scroll[data-span="2"]:not([data-drag]) { scroll-snap-type: x mandatory; }
+.desktop-nav-layout .cal-scroll[data-span="1"] .cal-day,
+.cal-scroll[data-span="2"] .cal-day { scroll-snap-align: none start; }
+.desktop-nav-layout .cal-scroll[data-span="1"] .cal-day { scroll-snap-stop: always; }
 .cal-scroll::-webkit-scrollbar:horizontal { height: 10px; }
 .cal-scroll::-webkit-scrollbar-thumb:horizontal { background: var(--surface-selected); }
 .cal-grid {
   --column: max(145px, (100% - var(--scale)) / var(--span));
   width: calc(var(--scale) + var(--days) * var(--column));
 }
+.cal-scroll[data-span="2"] .cal-grid { --column: (100% - var(--scale)) / var(--span); }
 .cal-row {
   display: grid;
   grid-template-columns: var(--scale) repeat(var(--days), minmax(0, 1fr));
@@ -254,8 +258,8 @@
   font-size: 12px;
 }
 @media (pointer: coarse) {
-  .cal-scroll:not([data-span="1"], [data-drag]) { scroll-snap-type: x proximity; }
-  .cal-scroll:not([data-span="1"]) .cal-date { scroll-snap-align: none start; }
+  .desktop-nav-layout .cal-scroll:not([data-span="1"], [data-drag]) { scroll-snap-type: x proximity; }
+  .desktop-nav-layout .cal-scroll:not([data-span="1"]) .cal-date { scroll-snap-align: none start; }
   .cal-overview { min-height: 38px; }
 }
 @media (max-width: 800px) {

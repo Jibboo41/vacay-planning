@@ -103,6 +103,10 @@ export function useCalendarDrag(onSelect: (dates: CalendarDates) => void) {
     const edge = handle?.dataset.edge;
     const action: CalendarAction = edge === 'start' || edge === 'end' ? edge : 'move';
     const { pointerId, clientX: startX, clientY: startY } = event;
+    const singleDay = scroll.dataset.span === '1';
+    const startLeft = scroll.scrollLeft;
+    const touchDay = singleDay && event.pointerType === 'touch';
+    let minX = startX, maxX = startX;
     const initial = column.getBoundingClientRect();
     const anchor = { day: sourceDay, minute: gridMinute(initial, startY) };
     const holdToSelect = !entry && event.pointerType === 'touch';
@@ -167,7 +171,11 @@ export function useCalendarDrag(onSelect: (dates: CalendarDates) => void) {
       const top = (scroll.querySelector('.cal-flexible') ?? scroll.querySelector('.cal-head')!).getBoundingClientRect().bottom;
       const left = bounds.left + scroll.querySelector('.cal-gutter')!.clientWidth;
       const edge = 36;
-      const dx = x > bounds.right - edge && x > startX ? 8 : x < left + edge && x < startX ? -8 : 0;
+      // The move grip sits inside the scroll zone. Require a deliberate approach
+      // to the edge so a vertical drag on the grip can't move to another date.
+      const right = touchDay ? x - minX >= edge : x > startX;
+      const leftward = touchDay ? maxX - x >= edge : x < startX;
+      const dx = x > bounds.right - edge && right ? 8 : x < left + edge && leftward ? -8 : 0;
       const dy = y > bounds.bottom - edge && y > startY ? 8 : y < top + edge && y < startY ? -8 : 0;
       if ((dx || dy) && x >= left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom) {
         scroll.scrollBy(dx, y < top ? 0 : dy);
@@ -188,13 +196,14 @@ export function useCalendarDrag(onSelect: (dates: CalendarDates) => void) {
       if (pointer.pointerId !== pointerId) return;
       x = pointer.clientX;
       y = pointer.clientY;
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
       if (!started) {
         if (Math.hypot(x - startX, y - startY) < (holdToSelect ? 9 : 5)) return;
         // A normal finger swipe scrolls. Holding first reserves the gesture for selection.
         if (holdToSelect) return end();
         // Day view handles sideways swipes itself, including over a resize strip.
-        if (edge && pointer.pointerType === 'touch' && scroll.dataset.span === '1' &&
-            Math.abs(x - startX) > Math.abs(y - startY)) return end();
+        if (edge && touchDay && Math.abs(x - startX) > Math.abs(y - startY)) return end();
         return begin();
       }
       position();
@@ -215,6 +224,9 @@ export function useCalendarDrag(onSelect: (dates: CalendarDates) => void) {
       button.removeEventListener('lostpointercapture', end);
       scroll.removeEventListener('scroll', position);
       cancelAnimationFrame(frame);
+      // A successful move selects its destination after saving. Until then,
+      // keep the original day aligned, including on cancellation.
+      if (started && singleDay && scroll.scrollLeft !== startLeft) scroll.scrollLeft = startLeft;
       session.current = null;
       setDrag(null);
       setSelection(null);

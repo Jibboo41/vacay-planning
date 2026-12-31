@@ -3,7 +3,7 @@ import {
   adjacentDate, buildCalendar, calendarChange, calendarOrder, calendarSelection, calendarTitle, calendarUndoUpdate, calendarUpdate,
   calendarViewport, changeCalendarDates, selectionBlock,
 } from '../src/core/calendar';
-import { daySwipe, dayWheelGesture, readCalendarView, saveCalendarView } from '../src/core/calendarView';
+import { calendarSpan, daySwipe, dayWheelGesture, readCalendarView, saveCalendarView } from '../src/core/calendarView';
 import type { ItineraryItem } from '../src/core/models';
 import { groupTimeline, timelineEntryId } from '../src/core/timelineDetails';
 
@@ -15,6 +15,12 @@ const calendar = (...items: ItineraryItem[]) => buildCalendar(groupTimeline(item
 
 describe('remembering the calendar view', () => {
   const view = { span: 3, date: '2027-07-06', offset: -1.25, top: 701 };
+
+  it('maps saved multi-day layouts to the view options available on each screen', () => {
+    const preferences = [1, 2, 3, 7];
+    expect(preferences.map(span => calendarSpan(span, true))).toEqual([1, 2, 2, 2]);
+    expect(preferences.map(span => calendarSpan(span, false))).toEqual([1, 3, 3, 7]);
+  });
 
   it('keeps separate trip positions, including a partial column and midnight', () => {
     const storage = new Map<string, string>();
@@ -29,6 +35,9 @@ describe('remembering the calendar view', () => {
       saveCalendarView('paris', second);
       expect(readCalendarView('london')).toEqual(view);
       expect(readCalendarView('paris')).toEqual(second);
+      const phone = { ...view, span: 2, offset: -1 };
+      saveCalendarView('london', phone);
+      expect(readCalendarView('london')).toEqual(phone);
       saveCalendarView('london', { ...view, span: 1, offset: 0 });
       expect(readCalendarView('london')).toMatchObject({ span: 1, offset: 0 });
     } finally { vi.unstubAllGlobals(); }
@@ -40,7 +49,7 @@ describe('remembering the calendar view', () => {
     try {
       getItem.mockReturnValueOnce('bad json');
       expect(readCalendarView('london')).toBeUndefined();
-      for (const patch of [{ span: 2 }, { top: -1 }, { date: '2027-02-30' }, { offset: null }]) {
+      for (const patch of [{ span: 4 }, { top: -1 }, { date: '2027-02-30' }, { offset: null }]) {
         getItem.mockReturnValueOnce(JSON.stringify({ ...view, ...patch }));
         expect(readCalendarView('london')).toBeUndefined();
       }
@@ -53,22 +62,37 @@ describe('remembering the calendar view', () => {
 
 describe('scrolling through calendar dates', () => {
   it('keeps the same day when a vertical scroll drifts sideways', () => {
-    const swipe = daySwipe({ clientX: 315, clientY: 555 });
+    const swipe = daySwipe({ clientX: 315, clientY: 555 }, 324);
     expect(swipe({ clientX: 195, clientY: 360 })).toBe(0);
     expect(swipe({ clientX: 80, clientY: 490 })).toBe(0);
   });
 
   it('ignores short and diagonal swipes, even when they end quickly', () => {
     const start = { clientX: 300, clientY: 400 };
-    expect(daySwipe(start)({ clientX: 232, clientY: 401 })).toBe(0);
-    expect(daySwipe(start)({ clientX: 130, clientY: 530 })).toBe(0);
+    expect(daySwipe(start, 324)({ clientX: 232, clientY: 401 })).toBe(0);
+    expect(daySwipe(start, 324)({ clientX: 206, clientY: 373 })).toBe(0);
+    expect(daySwipe(start, 324)({ clientX: 130, clientY: 530 })).toBe(0);
+    expect(daySwipe(start, 324)({ clientX: 100, clientY: 350 })).toBe(0);
+  });
+
+  it('rejects a gesture that starts diagonally and curves back to its original height', () => {
+    const swipe = daySwipe({ clientX: 305, clientY: 597 }, 324);
+    expect(swipe({ clientX: 261, clientY: 577 })).toBe(0);
+    expect(swipe({ clientX: 118, clientY: 582 })).toBe(0);
+  });
+
+  it('requires a longer swipe on a large phone than on a narrow phone', () => {
+    const start = { clientX: 250, clientY: 400 };
+    const end = { clientX: 125, clientY: 405 };
+    expect(daySwipe(start, 254)(end)).toBe(1);
+    expect(daySwipe(start, 364)(end)).toBe(0);
   });
 
   it('changes one day in either direction on deliberate horizontal swipes', () => {
-    const swipe = daySwipe({ clientX: 300, clientY: 400 });
+    const swipe = daySwipe({ clientX: 300, clientY: 400 }, 324);
     expect(swipe({ clientX: 298, clientY: 404 })).toBe(0);
     expect(swipe({ clientX: 94, clientY: 422 })).toBe(1);
-    expect(daySwipe({ clientX: 100, clientY: 300 })({ clientX: 300, clientY: 280 })).toBe(-1);
+    expect(daySwipe({ clientX: 100, clientY: 300 }, 324)({ clientX: 300, clientY: 280 })).toBe(-1);
   });
 
   it('advances one day per wheel gesture, including fast flicks and their momentum', () => {
