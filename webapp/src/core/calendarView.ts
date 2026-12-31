@@ -7,6 +7,20 @@ interface CalendarView {
   top: number;
 }
 
+type SwipePoint = { clientX: number; clientY: number };
+
+/** Once the finger starts scrolling hours, a sideways drift can't change the date. */
+export function daySwipe({ clientX, clientY }: SwipePoint) {
+  let vertical = false;
+  return (point: SwipePoint) => {
+    const dx = clientX - point.clientX;
+    const dy = Math.abs(clientY - point.clientY);
+    if (dy >= 12 && dy >= Math.abs(dx)) vertical = true;
+    if (vertical || Math.abs(dx) < 80 || Math.abs(dx) < 2 * dy) return 0;
+    return Math.sign(dx);
+  };
+}
+
 /** Count the small deltas and trailing momentum from a trackpad swipe as one day. */
 export function dayWheelGesture() {
   let lastTime = 0;

@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
 import { CalendarDays, ChevronDown } from 'lucide-react';
+import { MobileLayoutContext } from './app/layout';
 import { formatTripRange } from './core/timelineDetails';
 import TimelineScreen from './components/TimelineScreen';
 import CalendarScreen from './components/CalendarScreen';
@@ -121,7 +122,7 @@ function MainLayout({ children }: { children: React.ReactNode }) {
   if (!isWide) {
     return (
       <div className="mobile-nav-layout">
-        {children}
+        <MobileLayoutContext value={true}>{children}</MobileLayoutContext>
         <TabBar />
       </div>
     );

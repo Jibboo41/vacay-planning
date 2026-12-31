@@ -1,6 +1,7 @@
-import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { MobileLayoutContext } from '../app/layout';
 import { calendarViewport, type CalendarDay } from '../core/calendar';
-import { dayWheelGesture, readCalendarView, saveCalendarView } from '../core/calendarView';
+import { daySwipe, dayWheelGesture, readCalendarView, saveCalendarView } from '../core/calendarView';
 import { useTripStore } from '../store/useTripStore';
 
 function measure(scroll: HTMLElement) {
@@ -19,7 +20,9 @@ function startHour(days: CalendarDay[]) {
 export function useCalendarViewport(days: CalendarDay[], tripId: string | null, hourHeight: number) {
   // CalendarScreen is keyed by trip. Read once, before the grid lays out its columns.
   const [saved] = useState(() => readCalendarView(tripId));
-  const [span, setSpan] = useState(() => saved?.span ?? (window.innerWidth < 650 ? 1 : window.innerWidth < 1100 ? 3 : 7));
+  const mobile = useContext(MobileLayoutContext);
+  const [preferredSpan, setSpan] = useState(() => saved?.span ?? (window.innerWidth < 650 ? 1 : window.innerWidth < 1100 ? 3 : 7));
+  const span = mobile && preferredSpan === 7 ? 3 : preferredSpan;
   const activeDayKey = useTripStore(state => state.activeDayKey);
   const setActiveDayKey = useTripStore(state => state.setActiveDayKey);
   const selected = Math.max(0, days.findIndex(day => day.dateKey === activeDayKey));
@@ -34,8 +37,9 @@ export function useCalendarViewport(days: CalendarDay[], tripId: string | null, 
     if (!el || !tripId || !selectedDate || !columnWidth.current) return;
     // Measure from the selected date in columns so resizing or inserting earlier days
     // doesn't move the user to a different date or discard a partially visible day.
-    const offset = span === 1 ? 0 : el.scrollLeft / columnWidth.current - selected;
-    saveCalendarView(tripId, { span, date: selectedDate, offset, top: Math.max(0, el.scrollTop) });
+    const keepOffset = span !== 1 && measure(el).column === columnWidth.current;
+    const offset = keepOffset ? el.scrollLeft / columnWidth.current - selected : 0;
+    saveCalendarView(tripId, { span: preferredSpan, date: selectedDate, offset, top: Math.max(0, el.scrollTop) });
   });
 
   useLayoutEffect(() => {
@@ -50,24 +54,53 @@ export function useCalendarViewport(days: CalendarDay[], tripId: string | null, 
     const el = scroller.current;
     if (!el || span !== 1 || days.length < 2) return;
     const step = dayWheelGesture();
-    // Native snapping handles touch. Wheel momentum can skip several snap points.
-    function onWheel(event: WheelEvent) {
-      if (!el || el.dataset.drag || event.ctrlKey || event.defaultPrevented || !event.cancelable) return;
-      const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
-      if (!horizontal && !event.shiftKey) return;
-      event.preventDefault();
-      const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 :
-        event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? el.clientWidth : 1;
-      const direction = step((horizontal ? event.deltaX : event.deltaY) * unit, event.timeStamp);
+    const scrollDay = (direction: number) => {
       if (!direction) return;
       const { column } = measure(el);
       el.scrollTo({
         left: (Math.round(el.scrollLeft / column) + direction) * column,
         behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
       });
-    }
+    };
+    const onWheel = (event: WheelEvent) => {
+      if (el.dataset.drag || event.ctrlKey || event.defaultPrevented || !event.cancelable) return;
+      const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+      if (!horizontal && !event.shiftKey) return;
+      event.preventDefault();
+      const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 :
+        event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? el.clientWidth : 1;
+      scrollDay(step((horizontal ? event.deltaX : event.deltaY) * unit, event.timeStamp));
+    };
+
+    let swipe: ReturnType<typeof daySwipe> | undefined;
+    const cancelSwipe = () => { swipe = undefined; };
+    const onTouchStart = (event: TouchEvent) => {
+      const grip = event.target instanceof Element && event.target.closest('.cal-move');
+      swipe = !grip && event.touches.length === 1 ? daySwipe(event.touches[0]) : undefined;
+    };
+    const onTouchMove = (event: TouchEvent) => {
+      if (el.dataset.drag || event.touches.length !== 1) cancelSwipe();
+      else swipe?.(event.touches[0]);
+    };
+    const onTouchEnd = (event: TouchEvent) => {
+      const direction = swipe?.(event.changedTouches[0]);
+      cancelSwipe();
+      if (!direction || el.dataset.drag || event.defaultPrevented) return;
+      if (event.cancelable) event.preventDefault();
+      scrollDay(direction);
+    };
     el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: true });
+    el.addEventListener('touchend', onTouchEnd);
+    el.addEventListener('touchcancel', cancelSwipe);
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', cancelSwipe);
+    };
   }, [span, days.length]);
 
   function onScroll() {
@@ -125,5 +158,14 @@ export function useCalendarViewport(days: CalendarDay[], tripId: string | null, 
     return () => observer.disconnect();
   }, [activeDayKey, selectedDate, selected, days, span, hourHeight, setActiveDayKey, saved]);
 
-  return { scroller, span, setSpan, selected, selectedDate, ...view, jump, onScroll };
+  // A layout switch renders the new calendar before the previous one's cleanup.
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el || activeDayKey !== selectedDate) return;
+    remember();
+    el.addEventListener('scrollend', remember);
+    return () => el.removeEventListener('scrollend', remember);
+  }, [preferredSpan, selectedDate, activeDayKey]);
+
+  return { scroller, mobile, span, setSpan, selected, selectedDate, ...view, jump, onScroll };
 }

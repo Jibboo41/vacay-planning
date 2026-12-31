@@ -60,6 +60,8 @@
   --header: 46px;
 }
 .cal-scroll:focus-visible { outline: 2px solid var(--sys-blue); outline-offset: -2px; }
+/* Let the browser scroll hours and zoom. Only deliberate swipes change dates. */
+.cal-scroll[data-span="1"], .cal-scroll[data-span="1"] .cal-plans { touch-action: pan-y pinch-zoom; }
 .cal-scroll[data-span="1"]:not([data-drag]) { scroll-snap-type: x mandatory; }
 .cal-scroll[data-span="1"] .cal-day {
   scroll-snap-align: none start;
@@ -308,6 +310,8 @@
     z-index: 1;
   }
   .cal-event .cal-edge { height: min(18px, 25%); }
+  /* Keep the rest of a wide event available for scrolling past it. */
+  .cal-scroll[data-span="1"] .cal-edge { max-width: 64px; margin-inline: auto; }
 }
 .cal-scroll[data-drag] * { cursor: ns-resize; }
 .cal-scroll[data-drag="move"] * { cursor: grabbing; }

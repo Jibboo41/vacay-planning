@@ -192,6 +192,9 @@ export function useCalendarDrag(onSelect: (dates: CalendarDates) => void) {
         if (Math.hypot(x - startX, y - startY) < (holdToSelect ? 9 : 5)) return;
         // A normal finger swipe scrolls. Holding first reserves the gesture for selection.
         if (holdToSelect) return end();
+        // Day view handles sideways swipes itself, including over a resize strip.
+        if (edge && pointer.pointerType === 'touch' && scroll.dataset.span === '1' &&
+            Math.abs(x - startX) > Math.abs(y - startY)) return end();
         return begin();
       }
       position();

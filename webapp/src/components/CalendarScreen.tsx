@@ -20,6 +20,8 @@ const clock = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit', 
 const formatTime = (minute: number) => clock.format(new Date(minute * 60_000));
 const compactTime = (text: string) => text.replace(/:00(?=\s*[AP]M)/gi, '');
 const hourHeight = 66;
+const mobileViews = [[1, 'Day'], [3, 'Multi-day']] as const;
+const desktopViews = [[1, 'Day'], [3, '3 days'], [7, 'Week']] as const;
 type CalendarControls = ReturnType<typeof useCalendarDrag>;
 
 function CalendarUndo({ controls, hidden }: { controls: CalendarControls; hidden: boolean }) {
@@ -189,7 +191,7 @@ export default function CalendarScreen() {
   const { currentTripId, items, activeFilters, dayDescriptions, setActiveDayKey, setEditingItem, openAddMenu, showAllFilters } = useTripStore();
   const days = useMemo(() => buildCalendar(groupTimeline(items, dayDescriptions, activeFilters)),
     [items, dayDescriptions, activeFilters]);
-  const { scroller, span, setSpan, selected, selectedDate, first, last, jump, onScroll } =
+  const { scroller, mobile, span, setSpan, selected, selectedDate, first, last, jump, onScroll } =
     useCalendarViewport(days, currentTripId, hourHeight);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [overviewDay, setOverviewDay] = useState<string | null>(null);
@@ -237,9 +239,9 @@ export default function CalendarScreen() {
               onClick={() => jump(last + 1)}><ChevronRight size={18} /></button>
           </div>
           <div className="segmented cal-span" role="group" aria-label="Days shown">
-            {[1, 3, 7].map(count => <button type="button" className="segmented__item segmented__item--sm"
+            {(mobile ? mobileViews : desktopViews).map(([count, label]) => <button type="button" className="segmented__item segmented__item--sm"
               key={count} aria-pressed={span === count} onClick={() => setSpan(count)}>
-              {count === 1 ? 'Day' : count === 3 ? '3 days' : 'Week'}
+              {label}
             </button>)}
           </div>
         </>}

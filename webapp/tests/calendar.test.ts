@@ -3,7 +3,7 @@ import {
   adjacentDate, buildCalendar, calendarChange, calendarOrder, calendarSelection, calendarTitle, calendarUndoUpdate, calendarUpdate,
   calendarViewport, changeCalendarDates, selectionBlock,
 } from '../src/core/calendar';
-import { dayWheelGesture, readCalendarView, saveCalendarView } from '../src/core/calendarView';
+import { daySwipe, dayWheelGesture, readCalendarView, saveCalendarView } from '../src/core/calendarView';
 import type { ItineraryItem } from '../src/core/models';
 import { groupTimeline, timelineEntryId } from '../src/core/timelineDetails';
 
@@ -52,6 +52,25 @@ describe('remembering the calendar view', () => {
 });
 
 describe('scrolling through calendar dates', () => {
+  it('keeps the same day when a vertical scroll drifts sideways', () => {
+    const swipe = daySwipe({ clientX: 315, clientY: 555 });
+    expect(swipe({ clientX: 195, clientY: 360 })).toBe(0);
+    expect(swipe({ clientX: 80, clientY: 490 })).toBe(0);
+  });
+
+  it('ignores short and diagonal swipes, even when they end quickly', () => {
+    const start = { clientX: 300, clientY: 400 };
+    expect(daySwipe(start)({ clientX: 232, clientY: 401 })).toBe(0);
+    expect(daySwipe(start)({ clientX: 130, clientY: 530 })).toBe(0);
+  });
+
+  it('changes one day in either direction on deliberate horizontal swipes', () => {
+    const swipe = daySwipe({ clientX: 300, clientY: 400 });
+    expect(swipe({ clientX: 298, clientY: 404 })).toBe(0);
+    expect(swipe({ clientX: 94, clientY: 422 })).toBe(1);
+    expect(daySwipe({ clientX: 100, clientY: 300 })({ clientX: 300, clientY: 280 })).toBe(-1);
+  });
+
   it('advances one day per wheel gesture, including fast flicks and their momentum', () => {
     const step = dayWheelGesture();
     expect(step(12, 0)).toBe(0);
