@@ -1,5 +1,7 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
-import { useTripStore } from '../store/useTripStore';
+import { Link } from 'react-router-dom';
+import { currentRestaurantIdeas, useTripStore } from '../store/useTripStore';
+import { restaurantPins } from '../core/restaurants';
 import { MapContainer, TileLayer, Popup, Polyline, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
@@ -154,7 +156,9 @@ export default function MapViewScreen() {
   const { items, activeFilters, hiddenDayFilters, toggleDayFilter, showAllDays, showAllFilters, setFocusedLocation } = useTripStore();
   const [legendOpen, setLegendOpen] = useState(false);
   const [fitRequest, setFitRequest] = useState(0);
-  const hasLocations = items.some(hasCoordinates);
+  const ideas = useTripStore(currentRestaurantIdeas);
+  const pins = useMemo(() => restaurantPins(ideas, items, activeFilters), [ideas, items, activeFilters]);
+  const hasLocations = items.some(hasCoordinates) || ideas.some(hasCoordinates);
 
   const mappable = useMemo(() => {
     const list: (TimelineEntry & { _isFlightTakeoff?: boolean })[] = [];
@@ -265,6 +269,8 @@ export default function MapViewScreen() {
 
   const allPositions: [number, number][] = useMemo(() => {
     const pos: [number, number][] = mappable.map(i => [i.location.latitude!, i.location.longitude!]);
+    // Ideas participate in map bounds only. They have no day or route order.
+    for (const pin of pins) pos.push([pin.location.latitude!, pin.location.longitude!]);
     // Add flight landing points to bounds only if the parent flight is visible
     Object.entries(flightLandings).forEach(([id, l]) => {
       if (mappable.some(m => m.id === id)) {
@@ -272,7 +278,7 @@ export default function MapViewScreen() {
       }
     });
     return pos;
-  }, [mappable, flightLandings]);
+  }, [mappable, flightLandings, pins]);
 
   const center = allPositions[0];
 
@@ -472,7 +478,8 @@ export default function MapViewScreen() {
         <div className="screen-header__titles">
           <h1 className="page-title">Destinations</h1>
           {center && <p className="page-subtitle">
-            {mappable.length} stop{mappable.length !== 1 ? 's' : ''} · {dayKeys.length} day{dayKeys.length !== 1 ? 's' : ''}
+            {mappable.length > 0 && <>{mappable.length} stop{mappable.length !== 1 ? 's' : ''} · {dayKeys.length} day{dayKeys.length !== 1 ? 's' : ''}</>}
+            {pins.length > 0 && <>{mappable.length > 0 && ' · '}{pins.length} dining idea{pins.length !== 1 ? 's' : ''}</>}
           </p>}
         </div>
         {center && <div className="screen-header__actions">
@@ -501,7 +508,7 @@ export default function MapViewScreen() {
               showAllDays();
               if (!allTripDayKeys.length) showAllFilters();
             }}>{allTripDayKeys.length ? 'Show all days' : 'Show all stops'}</button> :
-            <p className="empty-state__text">Choose a location from the address suggestions when editing a timeline item to see it here.</p>}
+            <p className="empty-state__text">Choose a location for a timeline item or pin a restaurant idea to see it here.</p>}
         </div>
       ) : (
       <MapContainer
@@ -548,6 +555,26 @@ export default function MapViewScreen() {
               lineCap:   'round',
             }}
           />
+        ))}
+
+        {pins.map(place => (
+          <MapItemMarker key={place.id} type="food" title={place.title} imageUrl={place.imageUrl}
+            position={[place.location.latitude!, place.location.longitude!]}>
+            <Popup className="custom-popup">
+              <div className="map-popup">
+                <p className="map-popup__kicker" style={{ color: itemColors.food, paddingRight: 16 }}>
+                  Idea{place.foodDetails?.region && ` · ${place.foodDetails.region}`}
+                </p>
+                <p className="map-popup__title">{place.title}</p>
+                {place.location.address && <p className="map-popup__address">{place.location.address}</p>}
+                <Link className="btn btn--tonal btn--sm map-popup__action" to={`/restaurants?edit=${encodeURIComponent(place.id)}`}>Edit or add reservation</Link>
+                <a href={mapsUrl(place.location.latitude!, place.location.longitude!, place.title)}
+                  target="_blank" rel="noopener noreferrer" className="btn btn--primary btn--sm map-popup__action">
+                  {isIOS() ? ' Maps' : 'Google Maps'} <ArrowRight size={14} />
+                </a>
+              </div>
+            </Popup>
+          </MapItemMarker>
         ))}
 
         {mappable.map(item => (

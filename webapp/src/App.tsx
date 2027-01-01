@@ -6,6 +6,7 @@ import TimelineScreen from './components/TimelineScreen';
 import CalendarScreen from './components/CalendarScreen';
 import SummaryScreen from './components/SummaryScreen';
 import MapViewScreen from './components/MapViewScreen';
+import RestaurantsScreen from './components/RestaurantsScreen';
 import TodoScreen from './components/TodoScreen';
 import CostTrackerScreen from './components/CostTrackerScreen';
 import WeatherScreen from './components/WeatherScreen';
@@ -282,6 +283,7 @@ function App() {
             <Route path="/timeline" element={<ProtectedRoute>{currentTripId ? <TimelineScreen /> : <NoTripState />}</ProtectedRoute>} />
             <Route path="/calendar" element={<ProtectedRoute>{currentTripId ? <CalendarScreen key={currentTripId} /> : <NoTripState />}</ProtectedRoute>} />
             <Route path="/map" element={<ProtectedRoute>{currentTripId ? <MapViewScreen /> : <NoTripState />}</ProtectedRoute>} />
+            <Route path="/restaurants" element={<ProtectedRoute>{currentTripId ? <RestaurantsScreen key={currentTripId} tripId={currentTripId} /> : <NoTripState />}</ProtectedRoute>} />
             <Route path="/todo" element={<ProtectedRoute>{currentTripId ? <TodoScreen /> : <NoTripState />}</ProtectedRoute>} />
             <Route path="/costs" element={<ProtectedRoute>{currentTripId ? <CostTrackerScreen /> : <NoTripState />}</ProtectedRoute>} />
             <Route path="/weather" element={<ProtectedRoute>{currentTripId ? <WeatherScreen /> : <NoTripState />}</ProtectedRoute>} />

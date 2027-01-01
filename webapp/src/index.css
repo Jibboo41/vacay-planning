@@ -764,6 +764,8 @@ select { font-family: inherit; }
   background: var(--surface-raised);
 }
 
+.desktop-side-rail__item[href="/restaurants"] { font-size: 10px; letter-spacing: -.025em; }
+
 .desktop-side-rail__item:active {
   transform: scale(0.95);
 }
@@ -885,6 +887,8 @@ select { font-family: inherit; }
 
 .mobile-more-sheet {
   width: min(100%, 560px);
+  max-height: 100%;
+  overflow-y: auto;
   padding: 16px;
   border-radius: var(--radius-xl);
   background: var(--surface-overlay);
@@ -1697,7 +1701,16 @@ select { font-family: inherit; }
 .map-item-pin::before { content: ''; position: absolute; left: 13px; top: 28px; width: 14px; height: 14px; background: var(--pin-color); transform: rotate(45deg); border-radius: 2px; }
 .map-item-pin__face { position: absolute; inset: 0 1px auto; height: 38px; border-radius: 50%; border: 2px solid var(--pin-color); background: var(--sys-bg-elevated); overflow: hidden; }
 .map-item-pin__symbol { position: absolute; inset: 0; z-index: 0; display: flex; align-items: center; justify-content: center; font-size: 21px; line-height: 1; color: var(--pin-color); }
-.map-item-pin__photo { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; }
+/* Override Leaflet's automatic image width so object-fit crops to the whole pin. */
+.leaflet-marker-pane .map-item-pin__face .map-item-pin__photo {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 35%;
+}
 
 .leaflet-popup-content-wrapper {
   background: var(--surface-overlay) !important;

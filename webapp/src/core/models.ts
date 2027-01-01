@@ -13,8 +13,12 @@ export interface HikeDetails {
   allTrailsLink?: string;
 }
 
+export const MEAL_TYPES = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert'] as const;
+
 export interface FoodDetails {
-  mealType: 'Breakfast' | 'Lunch' | 'Dinner' | 'Snack' | 'Dessert';
+  mealType?: typeof MEAL_TYPES[number];
+  region?: string;
+  cuisine?: string;
   happyCowUrl?: string;
   officialUrl?: string;
 }
@@ -76,6 +80,15 @@ export interface ItineraryItem {
   /** Whether the item is starred as a preferred activity */
   isStarred?: boolean;
 }
+
+/** Ideas live outside the itinerary until they have a date. */
+export type RestaurantIdea = Omit<ItineraryItem, 'type' | 'startDate' | 'endDate'> & {
+  type: 'food';
+  startDate?: never;
+  endDate?: never;
+};
+
+export type Restaurant = RestaurantIdea | (ItineraryItem & { type: 'food' });
 
 export interface TripNote {
   id: string;

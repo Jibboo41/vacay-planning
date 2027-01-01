@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { X, Save, Download, Loader, Plus, Utensils } from 'lucide-react';
 import { defaultEndFields } from '../../core/calendar';
-import type { ItineraryItem } from '../../core/models';
+import { MEAL_TYPES, type ItineraryItem } from '../../core/models';
 import { parseAllTrailsUrl } from '../../data/api';
 import ItemImageField from '../ItemImageField';
 import ImportantNotesField from '../ImportantNotesField';
@@ -75,7 +75,7 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
   const [hikeElev, setHikeElev] = useState(item.hikeDetails?.elevation ?? '');
   const [hikeLink, setHikeLink] = useState(item.hikeDetails?.allTrailsLink ?? '');
 
-  const [foodMeal, setFoodMeal] = useState<'Breakfast'|'Lunch'|'Dinner'|'Snack'|'Dessert'>(item.foodDetails?.mealType ?? 'Dinner');
+  const [foodMeal, setFoodMeal] = useState<typeof MEAL_TYPES[number] | ''>(item.foodDetails?.mealType ?? (isNew ? 'Dinner' : ''));
   const [foodHappyCow, setFoodHappyCow] = useState(item.foodDetails?.happyCowUrl ?? '');
   const [foodOfficial, setFoodOfficial]   = useState(item.foodDetails?.officialUrl ?? '');
   const [refundable, setRefundable] = useState(
@@ -167,7 +167,8 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
         allTrailsLink: hikeLink || undefined,
       } : undefined,
       foodDetails: type === 'food' ? {
-        mealType: foodMeal,
+        ...item.foodDetails,
+        mealType: foodMeal || undefined,
         happyCowUrl: foodHappyCow || undefined,
         officialUrl: foodOfficial || undefined
       } : undefined,
@@ -404,11 +405,8 @@ export default function EditItineraryModal({ item, onClose, onSave, isNew = fals
                 <div className="edit-field-group">
                   <label className="edit-field-label">Meal</label>
                   <select className="edit-field-input" value={foodMeal} onChange={e => setFoodMeal(e.target.value as typeof foodMeal)}>
-                    <option value="Breakfast">Breakfast</option>
-                    <option value="Lunch">Lunch</option>
-                    <option value="Dinner">Dinner</option>
-                    <option value="Snack">Snack</option>
-                    <option value="Dessert">Dessert</option>
+                    <option value="">Dining</option>
+                    {MEAL_TYPES.map(meal => <option key={meal}>{meal}</option>)}
                   </select>
                 </div>
               )}

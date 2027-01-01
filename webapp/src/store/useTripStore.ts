@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ItineraryItem, TodoItem, Expense, WeatherCache, WeatherDay, CreditCard } from '../core/models';
+import type { ItineraryItem, TodoItem, Expense, WeatherCache, WeatherDay, CreditCard, RestaurantIdea, Restaurant } from '../core/models';
 import { fetchWeather } from '../data/weatherApi';
 import { db, auth } from '../core/firebase';
 import { listTodoCategories, normalizeTodoCategory } from '../core/todoCategories';
@@ -21,6 +21,7 @@ interface Trip {
   title: string;
   userId: string;
   items: ItineraryItem[];
+  restaurantIdeas?: RestaurantIdea[];
   createdAt: number;
   aiSummary?: string;
   todos?: TodoItem[];
@@ -84,6 +85,7 @@ interface TripStore {
   setTheme: (theme: string) => void;
   setAppearance: (appearance: Appearance) => void;
   saveDayDescription: (tripId: string, dateKey: string, description: string) => Promise<void>;
+  saveRestaurant: (tripId: string, id: string, restaurant: Restaurant | null) => Promise<void>;
   setTintedBackgrounds: (enabled: boolean) => void;
   setCurrentTrip: (tripId: string | null) => void;
   setEditingItem: (item: ItineraryItem | null) => void;
@@ -146,6 +148,11 @@ interface TripStore {
 
   // Sync
   syncTrips: (trips: Trip[]) => void;
+}
+
+const emptyIdeas: RestaurantIdea[] = [];
+export function currentRestaurantIdeas(state: TripStore) {
+  return state.trips.find(trip => trip.id === state.currentTripId)?.restaurantIdeas ?? emptyIdeas;
 }
 
 function getDayKey(dateStr: string) {
@@ -271,6 +278,46 @@ export const useTripStore = create<TripStore>((set, get) => ({
     });
   },
 
+  saveRestaurant: async (tripId, id, restaurant) => {
+    const state = get();
+    const trip = state.trips.find(t => t.id === tripId);
+    if (!trip || !state.initialized || state.currentTripId !== tripId) throw new Error('Reopen the trip to save this restaurant.');
+    const ideas = trip.restaurantIdeas ?? [];
+    const previous = state.items.find(item => item.id === id);
+    if ((previous && previous.type !== 'food') || (restaurant && (restaurant.id !== id ||
+        (restaurant.startDate !== undefined && !isDayKey(restaurant.startDate.slice(0, 10)))))) {
+      throw new Error('This item changed. Reopen the restaurant and try again.');
+    }
+    // Move between the two lists in one trip write. An idea-only edit must
+    // never replace the itinerary or trigger weather and route calculations.
+    const patch: Pick<Partial<Trip>, 'items' | 'restaurantIdeas'> = {};
+    if (previous || restaurant?.startDate) {
+      const items = state.items.filter(item => item.id !== id);
+      if (restaurant?.startDate) {
+        items.splice(previous ? state.items.indexOf(previous) : items.length, 0, restaurant);
+      }
+      patch.items = items;
+    }
+    if (ideas.some(idea => idea.id === id) || (restaurant && restaurant.startDate === undefined)) {
+      patch.restaurantIdeas = ideas.filter(idea => idea.id !== id);
+      if (restaurant && restaurant.startDate === undefined) patch.restaurantIdeas.push(restaurant);
+    }
+    if (!patch.items && !patch.restaurantIdeas) return;
+    const changes: typeof patch = scrubData(patch);
+    const updated = { ...trip, ...changes };
+    set({ trips: state.trips.map(t => t === trip ? updated : t), ...(changes.items && { items: changes.items }) });
+    try {
+      await updateDoc(doc(db, 'trips', tripId), changes);
+    } catch (cause) {
+      set(current => ({
+        trips: current.trips.map(t => t === updated ? trip : t),
+        ...(current.currentTripId === tripId && current.items === changes.items ? { items: state.items } : {}),
+      }));
+      throw cause;
+    }
+    if (patch.items && get().currentTripId === tripId) void get().refreshWeather();
+  },
+
   setTintedBackgrounds: (tintedBackgrounds) => {
     localStorage.setItem('vacay_tinted_backgrounds', String(tintedBackgrounds));
     set({ tintedBackgrounds });
@@ -326,12 +373,16 @@ export const useTripStore = create<TripStore>((set, get) => ({
       type: (item.type as string) === 'hike' ? 'hiking' : item.type
     }));
 
-    // If we're already initialized and the data is magically empty, ignore it 
-    // unless the user intentionally deleted the trip (which we handle elsewhere).
+    // Ignore unexpected empty snapshots. Moving the last meals back to ideas
+    // on another device intentionally empties the itinerary.
     if (initialized && newItems.length === 0 && currentItems.length > 0) {
-       console.warn("Sync: Snapshot returned empty items for active trip. Ignoring.");
-       set({ trips: sorted });
-       return;
+      const movedToIdeas = currentItems.every(item => item.type === 'food' &&
+        currentTrip?.restaurantIdeas?.some(idea => idea.id === item.id));
+      if (!movedToIdeas) {
+        console.warn("Sync: Snapshot returned empty items for active trip. Ignoring.");
+        set({ trips: sorted });
+        return;
+      }
     }
 
     set({ 

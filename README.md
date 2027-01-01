@@ -6,6 +6,11 @@
 
 ## 🌟 Key Features
 
+### Restaurants
+- Open **Restaurants** in the sidebar or **More → Restaurants** on mobile. Save a name without a date, add notes and a link, and use **Region** to group ideas by city or neighborhood. You can also choose **Save idea** from **Find food** results.
+- Choose **Find** to search by name and region or enter a street address. Select a match or use **Drop pin** to place the restaurant on the map. Ideas stay off daily routes.
+- Choose **Add reservation** to record a date and optional time and confirmation number. The same meal appears on the timeline and calendar. To keep the idea and remove the meal from your schedule, edit the restaurant, uncheck the reservation and choose **Save as idea**. These changes only update your trip and never make or cancel a booking with a restaurant.
+
 ### Calendar, timeline notes, photos, and appearance
 - On mobile, **Calendar** sits beside **Timeline** and **Map** sits beside **Add**. Open **More** to find **Costs**. You can also open **Calendar** from the timeline header or desktop sidebar.
 - On mobile, swipe sideways in **Day** to change the date, then scroll vertically through the hours. In **2 days**, scroll freely between dates. Desktop offers **Day**, **3 days**, and **Week**. Select a date to use it for new items. When you return to Calendar in the same browser tab, each trip remembers its view, selected date, and scroll position.

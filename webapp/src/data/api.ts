@@ -53,7 +53,20 @@ export async function parseAllTrailsUrl(url: string, tripTitle: string = ''): Pr
   }
 }
 
-export async function scoutDining(location: string, tripTitle: string = ''): Promise<{ name: string; address: string; rating: string; description: string; cuisineType: string }[]> {
+export interface ScoutedRestaurant {
+  name: string;
+  address: string;
+  rating: string;
+  description: string;
+  cuisineType: string;
+  distance?: string;
+  happyCowUrl?: string;
+  officialUrl?: string;
+  lat?: number;
+  lng?: number;
+}
+
+export async function scoutDining(location: string, tripTitle: string = ''): Promise<ScoutedRestaurant[]> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/scout-dining`, {
       method: 'POST',

@@ -9,7 +9,7 @@ vi.mock('firebase/firestore', () => ({
   deleteField: () => sdk.deleteValue,
   FieldPath: class { segments: string[]; constructor(...segments: string[]) { this.segments = segments; } },
 }));
-import { useTripStore } from '../src/store/useTripStore';
+import { currentRestaurantIdeas, useTripStore } from '../src/store/useTripStore';
 import { buildCalendar, calendarChange, calendarSelection, calendarUndoUpdate, calendarUpdate, changeCalendarDates } from '../src/core/calendar';
 import { groupTimeline } from '../src/core/timelineDetails';
 
@@ -91,6 +91,74 @@ describe('item image saves', () => {
     expect(useTripStore.getState().items[0]).not.toHaveProperty('imageUrl');
     expect(useTripStore.getState().lastSaveError).toBe('Permission denied');
     vi.restoreAllMocks();
+  });
+});
+
+describe('trip restaurants', () => {
+  const idea = {
+    id: 'cafe', title: 'Café', type: 'food' as const, location: { ...item.location, latitude: 48.86, longitude: 2.33 },
+    foodDetails: { mealType: 'Lunch' as const, region: 'Paris' },
+  };
+  const meal = { ...idea, startDate: '2026-10-17T12:30:00' };
+  const ideas = () => currentRestaurantIdeas(useTripStore.getState());
+  const calendar = () => buildCalendar(groupTimeline(useTripStore.getState().items, {}, ['food']));
+
+  it('keeps undated ideas outside the itinerary, copies them with the trip and isolates them on switch', async () => {
+    const { saveRestaurant, setCurrentTrip, duplicateTrip } = useTripStore.getState();
+    await saveRestaurant('paris', idea.id, idea);
+    expect(sdk.updateDoc.mock.calls[0][1]).toStrictEqual({ restaurantIdeas: [idea] });
+    expect(ideas()).toEqual([idea]);
+    expect(useTripStore.getState().items).toEqual([item]);
+    expect(calendar()[0].flexible).toHaveLength(0);
+    await duplicateTrip('paris');
+    expect(sdk.addDoc.mock.calls[0][1].restaurantIdeas).toEqual([idea]);
+    setCurrentTrip('rome');
+    expect(ideas()).toEqual([]);
+    await expect(saveRestaurant('paris', idea.id, null)).rejects.toThrow();
+    setCurrentTrip('paris');
+    expect(ideas()).toEqual([idea]);
+    await saveRestaurant('paris', idea.id, null);
+    expect(ideas()).toEqual([]);
+    expect(sdk.updateDoc.mock.calls[1][1]).toEqual({ restaurantIdeas: [] });
+  });
+
+  it('moves a restaurant in and out of the itinerary in a single write, retaining the same ID', async () => {
+    const refresh = vi.spyOn(useTripStore.getState(), 'refreshWeather').mockResolvedValue(undefined);
+    try {
+      const { saveRestaurant, updateItem } = useTripStore.getState();
+      await saveRestaurant('paris', idea.id, idea);
+      expect(refresh).not.toHaveBeenCalled();
+      await saveRestaurant('paris', idea.id, meal);
+      expect(sdk.updateDoc).toHaveBeenCalledTimes(2);
+      expect(sdk.updateDoc.mock.calls[1][1]).toStrictEqual({ items: [item, meal], restaurantIdeas: [] });
+      expect(ideas()).toEqual([]);
+      expect(calendar()[0].timed[0].entry.id).toEqual(idea.id);
+      await updateItem(idea.id, { startDate: '2026-10-18T13:30:00' });
+      expect(calendar()[1].timed[0].start).toBe(810);
+      await saveRestaurant('paris', idea.id, idea);
+      expect(sdk.updateDoc.mock.calls[3][1]).toStrictEqual({ items: [item], restaurantIdeas: [idea] });
+      expect(ideas()).toEqual([idea]);
+      expect(calendar()[0].timed).toHaveLength(0);
+    } finally { refresh.mockRestore(); }
+  });
+
+  it('accepts remote changes when the only scheduled meal becomes an idea again', () => {
+    const { syncTrips } = useTripStore.getState();
+    syncTrips([{ ...trip, items: [meal] }]);
+    syncTrips([{ ...trip, items: [], restaurantIdeas: [idea] }]);
+    expect(calendar()).toEqual([]);
+    expect(ideas()).toEqual([idea]);
+  });
+
+  it('rolls back both lists after a failed reservation without losing the original idea', async () => {
+    const { saveRestaurant } = useTripStore.getState();
+    await saveRestaurant('paris', idea.id, idea);
+    sdk.updateDoc.mockRejectedValueOnce(new Error('Offline'));
+    await expect(saveRestaurant('paris', idea.id, meal)).rejects.toThrow('Offline');
+    expect(ideas()).toEqual([idea]);
+    expect(useTripStore.getState().items).toEqual([item]);
+    expect(useTripStore.getState().trips[0].items).toEqual([item]);
+    await expect(saveRestaurant('paris', item.id, null)).rejects.toThrow();
   });
 });
 

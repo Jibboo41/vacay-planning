@@ -1,0 +1,114 @@
+.restaurants-screen { container-type: inline-size; min-width: 0; }
+.restaurants-screen .screen-header { gap: 5px; padding-bottom: 12px; }
+.restaurants-screen .screen-header:has(.restaurant-regions) { padding-bottom: 0; }
+.restaurants-screen .restaurant-add { gap: 5px; min-height: 38px; font-size: 14px; padding-inline: 12px; }
+.restaurant-regions { margin-inline: calc(-1 * var(--page-gutter)); }
+.restaurant-regions [aria-pressed=true] { color: var(--accent-on-soft); font-weight: 600; border-color: currentColor; }
+.restaurants-screen .empty-state .btn { margin-top: 12px; }
+.restaurant-group + .restaurant-group { margin-top: 23px; }
+.restaurant-group h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 2px 2px 9px;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -.015em;
+  overflow-wrap: anywhere;
+}
+.restaurant-group h2 span { font-size: 13px; font-weight: 500; color: var(--sys-label-secondary); }
+.restaurant-list {
+  background: var(--surface-card);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+.restaurant-row { padding: 15px 16px 12px; overflow-wrap: anywhere; }
+.restaurant-row + .restaurant-row { border-top: 1px solid var(--border-subtle); }
+.restaurant-heading { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
+.restaurant-heading h3 { font-size: 16px; font-weight: 650; line-height: 1.3; letter-spacing: -.01em; }
+.restaurant-heading .icon-btn { margin: -7px -7px; }
+.restaurant-heading p, .restaurant-address { font-size: 13px; line-height: 1.4; margin-top: 3px; color: var(--sys-label-secondary); }
+.restaurant-heading p { color: var(--sys-purple); font-weight: 550; }
+.restaurant-notes { margin-top: 8px; font-size: 14px; line-height: 1.48; user-select: text; }
+.restaurant-actions, .restaurant-pin-options, .restaurant-editor-actions, .restaurant-search, .restaurant-schedule-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.restaurant-actions { flex-wrap: wrap; margin-top: 10px; gap: 4px 16px; }
+.restaurant-actions > :not(.btn), .restaurant-pin-options button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  color: var(--accent-on-soft);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 550;
+  text-align: left;
+}
+.restaurant-actions > :not(.btn):hover, .restaurant-pin-options button:hover { text-decoration: underline; }
+.restaurant-actions > :last-child { margin-left: auto; }
+.restaurant-actions > button.restaurant-scheduled { color: var(--sys-green); }
+.restaurant-actions svg { flex-shrink: 0; }
+@container (max-width: 395px) {
+  .restaurant-add span { display: none; }
+  .restaurant-row { padding: 14px 13px 11px; }
+  .restaurant-actions { column-gap: 11px; }
+  .restaurant-actions .btn { padding-inline: 9px; }
+}
+
+.restaurant-dialog {
+  margin: auto;
+  padding: 0;
+  width: min(490px, calc(100vw - 24px));
+  max-width: none;
+  max-height: none;
+  color: var(--sys-label-primary);
+  background: var(--sys-bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-overlay);
+}
+.restaurant-dialog::backdrop { background: var(--scrim); }
+.restaurant-dialog form { display: flex; flex-direction: column; max-height: calc(100dvh - 42px); }
+.restaurant-dialog .modal-header { margin: 0; padding: 12px 16px 10px 20px; border-bottom: 1px solid var(--border-subtle); }
+.restaurant-scroll { overflow-y: auto; overscroll-behavior: contain; }
+.restaurant-fields { padding: 16px 20px; border: 0; min-width: 0; }
+.restaurant-fields .edit-field-group { margin: 0 0 13px; min-width: 0; }
+.restaurant-fields > .edit-field-group:last-child { margin-bottom: 0; }
+.restaurant-fields .edit-field-input { min-width: 0; padding-inline: 10px; }
+.restaurant-fields :is(input, select).edit-field-input { height: 43px; }
+.restaurant-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.restaurant-schedule { border-block: 1px solid var(--border-subtle); margin: 2px 0 15px; }
+.restaurant-schedule-toggle { font-size: 14px; font-weight: 600; min-height: 48px; cursor: pointer; }
+.restaurant-schedule-toggle svg { color: var(--accent-on-soft); flex-shrink: 0; }
+.restaurant-schedule-toggle input { margin-left: auto; width: 19px; height: 19px; accent-color: var(--sys-blue); }
+.restaurant-schedule p { margin-bottom: 12px; }
+.restaurant-pin-options { justify-content: space-between; font-size: 12px; color: var(--sys-label-secondary); line-height: 1.4; }
+.restaurant-pin-options button { flex-shrink: 0; }
+.restaurant-pin-options span:has(svg) { display: flex; align-items: center; gap: 4px; color: var(--sys-green); }
+.restaurant-matches { background: var(--surface-raised); border-radius: var(--radius-md); padding: 0 12px 9px; }
+.restaurant-matches button { display: flex; gap: 8px; font-size: 14px; line-height: 1.4; text-align: left; padding-block: 12px; width: 100%; }
+.restaurant-matches button + button { border-top: 1px solid var(--border-strong); }
+.restaurant-matches button:hover { color: var(--accent-on-soft); }
+.restaurant-matches svg { flex-shrink: 0; color: var(--accent-on-soft); margin-top: 2px; }
+.restaurant-matches small { color: var(--sys-label-secondary); font-size: 11px; }
+.restaurant-map { height: 230px; border-radius: var(--radius-md); }
+.restaurant-pin { border-radius: 50%; border: 3px solid white; background: var(--sys-purple); box-shadow: 0 1px 6px #0006; }
+.restaurant-fields input:is([type="date"], [type="time"]) { min-width: 0; }
+.restaurant-editor-actions { padding: 12px 20px; border-top: 1px solid var(--border-subtle); justify-content: end; }
+.restaurant-editor-actions .icon-btn { margin-right: auto; }
+.restaurant-dialog .field-error { margin: 0; padding: 8px 18px; }
+@media (max-width: 440px) {
+  .restaurant-dialog { width: 100%; border-radius: var(--radius-xl) var(--radius-xl) 0 0; margin-bottom: 0; }
+  .restaurant-dialog form { max-height: calc(100dvh - 16px - env(safe-area-inset-top)); }
+  .restaurant-fields { padding: 14px; }
+  .restaurant-editor-actions { padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); gap: 6px; }
+  .restaurant-editor-actions .btn { padding-inline: 10px; font-size: 14px; }
+  .restaurant-pair { gap: 8px; }
+}
+@media (max-width: 360px) {
+  .restaurant-pair:has(input[type="date"]) { grid-template-columns: 1fr; gap: 0; }
+}

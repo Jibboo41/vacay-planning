@@ -33,7 +33,7 @@ export function timelineDayKey(dateString: string) {
   return Number.isNaN(date.getTime()) ? dateString.split('T')[0] : localDayKey(date);
 }
 
-export function hasCoordinates({ location }: ItineraryItem) {
+export function hasCoordinates({ location }: Pick<ItineraryItem, 'location'>) {
   return Number.isFinite(location?.latitude) && Number.isFinite(location?.longitude);
 }
 

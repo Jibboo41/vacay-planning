@@ -1,5 +1,5 @@
 /* Browser test doubles only. No credentials or production service connections. */
-import type { ItineraryItem } from '../src/core/models';
+import type { ItineraryItem, RestaurantIdea } from '../src/core/models';
 
 const location = { name: 'Paris', address: '', latitude: null, longitude: null };
 const items: ItineraryItem[] = [
@@ -68,8 +68,25 @@ const mapInitial = [{ ...initial[0], id: 'preview-map', title: 'Paris map and tr
   { id: 'broken-photo', type: 'activity', title: 'Notre-Dame visit', startDate: '2026-10-18T12:00:00', imageUrl: '/tests/fixtures/missing.jpg', location: { ...location, name: 'Notre-Dame', latitude: 48.853, longitude: 2.3499 } },
   { id: 'train', type: 'transit', title: 'Train to Paris', startDate: '2026-10-17T12:00:00', cost: 150, paidAmount: 50, location: { ...location, name: 'Gare du Nord', latitude: 48.8809, longitude: 2.3553 } },
 ] }];
+const restaurantIdeas: RestaurantIdea[] = [
+  { id: 'hearth', type: 'food', title: 'Hearth & Barley', foodDetails: { region: 'Edinburgh', cuisine: 'Scottish' },
+    location: { name: 'Hearth & Barley', address: 'Victoria Street', latitude: 55.9486, longitude: -3.1936 },
+    description: 'Try the leek tart. Walk-ins welcome at the bar.' },
+  { id: 'camille', type: 'food', title: 'Chez Camille', foodDetails: { region: 'Paris', cuisine: 'French' },
+    location: { name: 'Chez Camille', address: 'Rue de la Paix', latitude: 48.8694, longitude: 2.3308 },
+    description: 'Outdoor tables near the garden.' },
+  { id: 'aurore', type: 'food', title: 'Café Aurore', foodDetails: { region: 'Paris', cuisine: 'Bakery' },
+    location: { ...location, name: 'Café Aurore' } },
+];
+const restaurantsInitial = [{ ...bookingInitial[0], id: 'preview-restaurants', title: 'Europe 2027 · Sample trip', restaurantIdeas,
+  items: [{ id: 'london', type: 'food', title: 'Market Kitchen', startDate: '2027-07-03T18:45:00',
+    location: { name: 'Market Kitchen', address: 'Exmouth Market', latitude: 51.526, longitude: -0.108 },
+    foodDetails: { region: 'London', mealType: 'Dinner', cuisine: 'Spanish' }, description: 'Dinner before the show.' }] }];
 const scenario = new URLSearchParams(window.location.search).get('scenario');
-const scenarios = new Map<string, PreviewTrip[]>([['booking', bookingInitial], ['deadlines', deadlinesInitial], ['map', mapInitial], ['important-notes', importantNotesInitial], ['calendar', calendarInitial]]);
+const scenarios = new Map<string, PreviewTrip[]>([
+  ['booking', bookingInitial], ['deadlines', deadlinesInitial], ['map', mapInitial],
+  ['important-notes', importantNotesInitial], ['calendar', calendarInitial], ['restaurants', restaurantsInitial],
+]);
 const fixture = scenario && scenarios.get(scenario);
 const storageKey = fixture ? `vacay_preview_${scenario}_trips` : 'vacay_preview_trips';
 let trips: PreviewTrip[] = JSON.parse(localStorage.getItem(storageKey) || 'null') || fixture || initial;

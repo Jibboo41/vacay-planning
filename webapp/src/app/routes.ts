@@ -10,6 +10,7 @@ import {
   DollarSign,
   Luggage,
   StickyNote,
+  Utensils,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -20,6 +21,7 @@ export type AppRouteKey =
   | 'summary'
   | 'todo'
   | 'costs'
+  | 'restaurants'
   | 'weather'
   | 'notes'
   | 'packing'
@@ -40,6 +42,7 @@ export const APP_ROUTES: readonly AppRoute[] = [
   { key: 'summary', path: '/summary', label: 'Summary', description: 'Trip summary outline', icon: BookOpen },
   { key: 'todo', path: '/todo', label: 'To-do', description: 'Trip to-do list', icon: CheckSquare },
   { key: 'costs', path: '/costs', label: 'Costs', description: 'Cost tracker', icon: DollarSign },
+  { key: 'restaurants', path: '/restaurants', label: 'Restaurants', description: 'Restaurant ideas and reservations', icon: Utensils },
   { key: 'weather', path: '/weather', label: 'Weather', description: 'Weather forecast', icon: CloudSun },
   { key: 'notes', path: '/notes', label: 'Notes', description: 'Trip notes', icon: StickyNote },
   { key: 'packing', path: '/packing', label: 'Packing', description: 'Packing list', icon: Luggage },

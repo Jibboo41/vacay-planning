@@ -1,8 +1,9 @@
 import { useState, useMemo } from 'react';
-import { X, Star, MapPin, Plus, ExternalLink, Globe, Utensils, Navigation } from 'lucide-react';
-import { scoutDining } from '../../data/api';
+import { X, Star, MapPin, Plus, ExternalLink, Globe, Utensils, Navigation, Bookmark } from 'lucide-react';
+import { scoutDining, type ScoutedRestaurant } from '../../data/api';
 import { useTripStore } from '../../store/useTripStore';
-import type { ItineraryItem } from '../../core/models';
+import type { ItineraryItem, RestaurantIdea } from '../../core/models';
+import RestaurantEditor from '../RestaurantEditor';
 
 interface AiScoutModalProps {
   onClose: () => void;
@@ -14,7 +15,8 @@ type ScoutStep = 'select' | 'loading' | 'results';
 export default function AiScoutModal({ onClose, onAdd }: AiScoutModalProps) {
   const [step, setStep] = useState<ScoutStep>('select');
   const [selectedStop, setSelectedStop] = useState<ItineraryItem | null>(null);
-  const [results, setResults] = useState<any[]>([]);
+  const [results, setResults] = useState<ScoutedRestaurant[]>([]);
+  const [idea, setIdea] = useState<RestaurantIdea | null>(null);
   const [error, setError] = useState<string | null>(null);
   
   const currentTripId = useTripStore(s => s.currentTripId);
@@ -37,36 +39,40 @@ export default function AiScoutModal({ onClose, onAdd }: AiScoutModalProps) {
       const data = await scoutDining(locationQuery, currentTrip?.title || '');
       setResults(data);
       setStep('results');
-    } catch (err: any) {
-      setError(err.message || 'Failed to scout restaurants.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to scout restaurants.');
       setStep('results');
     }
   };
 
-  const handleAdd = (res: any) => {
+  const handleAdd = (res: ScoutedRestaurant, asIdea = false) => {
     if (!selectedStop) return;
 
-    const newItem: ItineraryItem = {
+    const restaurant: RestaurantIdea = {
       id: crypto.randomUUID(),
       type: 'food',
       title: res.name,
-      startDate: selectedStop.startDate.split('T')[0],
-      description: res.description, // No sparkles added here
+      description: res.description,
       location: {
         name: res.name,
         address: res.address,
-        latitude: res.lat || null,
-        longitude: res.lng || null
+        latitude: res.lat ?? null,
+        longitude: res.lng ?? null
       },
       foodDetails: {
-        mealType: 'Dinner',
+        mealType: asIdea ? undefined : 'Dinner',
+        cuisine: res.cuisineType,
         happyCowUrl: res.happyCowUrl,
         officialUrl: res.officialUrl
       }
     };
     
-    onAdd(newItem);
+    if (asIdea) setIdea(restaurant);
+    else onAdd({ ...restaurant, startDate: selectedStop.startDate.split('T')[0] });
   };
+
+  if (idea && currentTripId) return <RestaurantEditor tripId={currentTripId} isNew place={idea}
+    onClose={region => { if (region === undefined) setIdea(null); else onClose(); }} />;
 
   return (
     <div className="modal-backdrop modal-backdrop--center" onClick={onClose}>
@@ -197,10 +203,13 @@ export default function AiScoutModal({ onClose, onAdd }: AiScoutModalProps) {
                         "{res.description}"
                       </p>
 
-                      <div>
+                      <div className="card-heading">
                         <span className="item-chip">
                           {res.cuisineType.toUpperCase()}
                         </span>
+                        <button className="btn btn--sm btn--tonal" type="button" onClick={() => handleAdd(res, true)}>
+                          <Bookmark size={15} />Save idea
+                        </button>
                       </div>
                     </div>
                   ))}

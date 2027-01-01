@@ -9,8 +9,9 @@ describe('mobile navigation', () => {
     ]);
   });
 
-  it('includes Costs in More and exposes each route exactly once', () => {
+  it('includes Costs and Restaurants in More and exposes each route exactly once', () => {
     expect(MORE_ROUTES.map(route => route.path)).toContain('/costs');
+    expect(MORE_ROUTES.map(route => route.path)).toContain('/restaurants');
     const routes = [...MOBILE_TABS.filter(isAppRoute), ...MORE_ROUTES];
     expect(routes.map(route => route.path).sort()).toEqual(APP_ROUTES.map(route => route.path).sort());
   });
