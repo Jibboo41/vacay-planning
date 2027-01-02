@@ -194,9 +194,9 @@ export default function CalendarScreen() {
   const { currentTripId, items, activeFilters, dayDescriptions, setActiveDayKey, setEditingItem, openAddMenu, showAllFilters } = useTripStore();
   const days = useMemo(() => buildCalendar(groupTimeline(items, dayDescriptions, activeFilters)),
     [items, dayDescriptions, activeFilters]);
-  const [previewId, setPreviewId] = useState<string | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<{ id: string; checkout?: boolean } | null>(null);
   const [overviewDay, setOverviewDay] = useState<string | null>(null);
-  const preview = items.find(item => item.id === previewId);
+  const preview = items.find(item => item.id === previewTarget?.id);
   const [draft, setDraft] = useState<CalendarDates | null>(null);
   function selectTime(dates: CalendarDates) {
     setActiveDayKey(dates.startDate.slice(0, 10));
@@ -218,7 +218,7 @@ export default function CalendarScreen() {
 
   function openEvent(entry: TimelineEntry, date: string) {
     setActiveDayKey(date);
-    setPreviewId(entry.id);
+    setPreviewTarget({ id: entry.id, checkout: entry._isCheckout });
   }
 
   return (
@@ -325,8 +325,8 @@ export default function CalendarScreen() {
         label={formatTimelineDayLabel(overviewDay)} description={dayDescriptions[overviewDay] || ''}
         onClose={() => setOverviewDay(null)} />}
       {draft && <ManualItemModal {...draft} onClose={() => setDraft(null)} />}
-      {preview && <CalendarPreview item={preview} onClose={() => setPreviewId(null)} onEdit={() => {
-        setPreviewId(null);
+      {preview && <CalendarPreview item={preview} checkout={previewTarget?.checkout} onClose={() => setPreviewTarget(null)} onEdit={() => {
+        setPreviewTarget(null);
         setEditingItem(preview);
       }} />}
     </main>

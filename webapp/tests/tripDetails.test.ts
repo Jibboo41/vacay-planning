@@ -25,6 +25,38 @@ beforeEach(() => {
   useTripStore.setState({ trips: [trip, secondTrip], currentTripId: 'paris', items: [item], initialized: true, userId: 'owner', dayDescriptions: { ...trip.dayDescriptions }, lastSaveError: null });
 });
 
+describe('showing an item on the map', () => {
+  const hotel = {
+    ...item, type: 'hotel' as const, endDate: '2026-10-19T11:00:00',
+    location: { ...item.location, latitude: 48.86, longitude: 0 },
+  };
+
+  it('reveals just the selected check-in or checkout day and centers its pin', () => {
+    const { focusMapItem, showAllFilters, showAllDays, setFocusedLocation } = useTripStore.getState();
+    try {
+      useTripStore.setState({ activeFilters: ['food'], hiddenDayFilters: ['2026-10-17', '2026-10-18', '2026-10-19'] });
+      focusMapItem(hotel, true);
+      expect(useTripStore.getState()).toMatchObject({
+        focusedLocation: { lat: 48.86, lng: 0 }, hiddenDayFilters: ['2026-10-17', '2026-10-18'],
+        activeFilters: ['food', 'hotel'],
+      });
+      focusMapItem(hotel);
+      expect(useTripStore.getState()).toMatchObject({ hiddenDayFilters: ['2026-10-18'], activeFilters: ['food', 'hotel'] });
+      expect(sdk.updateDoc).not.toHaveBeenCalled();
+    } finally {
+      showAllFilters();
+      showAllDays();
+      setFocusedLocation(null);
+    }
+  });
+
+  it('does not focus a missing coordinate or change the trip', () => {
+    const state = useTripStore.getState();
+    state.focusMapItem(item);
+    expect(useTripStore.getState()).toBe(state);
+  });
+});
+
 describe('day description persistence', () => {
   it('writes only the selected date and preserves the other day', async () => {
     await useTripStore.getState().saveDayDescription('paris', '2026-10-17', '  Get settled.  ');

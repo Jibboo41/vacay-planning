@@ -712,6 +712,7 @@ textarea.edit-field-input {
 .cost-summary__bar .progress__bar { background: var(--sys-green); }
 
 .cost-breakdown {
+  container-type: inline-size;
   overflow: hidden;
   margin-bottom: 16px;
 }
@@ -741,13 +742,20 @@ textarea.edit-field-input {
 
 .cost-breakdown__label svg { color: var(--sys-blue); }
 
-.cost-table { padding: 0 16px 6px; }
+.cost-table {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1.35fr) repeat(3, minmax(max-content, 1fr)) 15px;
+  column-gap: 8px;
+  padding: 0 12px 6px 16px;
+  overflow-x: auto;
+}
 
 .cost-table__row {
   display: grid;
-  grid-template-columns: 1.2fr 1fr 1fr 1fr;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 8px;
+  text-align: left;
   padding: 12px 0;
   border-top: 1px solid var(--border-subtle);
   font-size: 14px;
@@ -755,7 +763,10 @@ textarea.edit-field-input {
   font-variant-numeric: tabular-nums;
 }
 
-.cost-table__row > span { text-align: right; }
+button.cost-table__row { min-height: 46px; }
+button.cost-table__row:hover { background: var(--surface-raised); }
+button.cost-table__row:focus-visible { outline-offset: -2px; }
+.cost-table__row > span:not(:first-child) { text-align: right; }
 
 .cost-table__row--head {
   padding: 8px 0;
@@ -766,24 +777,36 @@ textarea.edit-field-input {
   text-transform: uppercase;
 }
 
-.cost-table__row--head > span:first-child { text-align: left; }
-
 .cost-table__category {
-  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
 }
 
 .cost-table__category > span:first-child { display: flex; flex-shrink: 0; }
-.cost-table__category > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cost-table__paid { color: var(--sys-green); }
 .cost-table__left { color: var(--sys-blue); }
 .cost-table__settled { color: var(--sys-label-tertiary); }
 
+@container (max-width: 420px) {
+  .cost-table { column-gap: 5px; padding-inline: 10px 6px; }
+  button.cost-table__row { font-size: 12px; }
+  .cost-table__category { gap: 5px; }
+}
+@container (max-width: 350px) {
+  .cost-table__category > span:first-child { display: none; }
+}
+@container (max-width: 312px) {
+  .cost-table { padding-inline: 7px 4px; column-gap: 4px; }
+  button.cost-table__row { font-size: 11px; }
+}
+
 .expense-row {
   display: flex;
   align-items: center;
+  width: 100%;
+  text-align: left;
   gap: 12px;
   padding: 12px;
 }
@@ -799,7 +822,7 @@ textarea.edit-field-input {
   background: color-mix(in srgb, var(--item-color) 14%, transparent);
 }
 
-.expense-row__main { flex: 1; min-width: 0; }
+.expense-row__main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
 .expense-row__title {
   overflow: hidden;
@@ -837,6 +860,37 @@ textarea.edit-field-input {
 .expense-row__status--over { color: var(--sys-red); }
 .expense-row__status--due { color: var(--sys-blue); }
 .expense-row__chevron { flex-shrink: 0; color: var(--sys-label-tertiary); }
+
+.category-summary {
+  margin: auto;
+  width: min(480px, calc(100vw - 32px));
+  max-width: none;
+  max-height: none;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-subtle);
+  background: var(--sys-bg-elevated);
+  color: var(--sys-label-primary);
+  box-shadow: var(--shadow-overlay);
+}
+.category-summary::backdrop { background: var(--scrim); }
+.category-summary__content { display: flex; flex-direction: column; max-height: 85dvh; }
+.category-summary header { padding: 14px 18px 16px; border-bottom: 1px solid var(--border-subtle); }
+.category-summary__heading { display: flex; align-items: center; gap: 8px; color: var(--sys-label-secondary); font-size: 13px; }
+.category-summary__heading h2 { color: var(--sys-label-primary); font-size: 20px; letter-spacing: -.02em; }
+.category-summary__heading span { display: flex; }
+.category-summary__heading button { margin: -4px -6px -4px auto; }
+.category-summary .cost-summary__total { font-size: 24px; }
+.category-summary ul { list-style: none; overflow-y: auto; overscroll-behavior: contain; }
+.category-summary li + li { border-top: 1px solid var(--border-subtle); }
+.category-summary .expense-row { padding: 14px 14px 14px 18px; gap: 8px; }
+.category-summary .expense-row:hover { background: var(--surface-raised); }
+.category-summary .expense-row:focus-visible { outline-offset: -2px; }
+.category-summary .expense-row__title { white-space: normal; line-height: 1.35; overflow-wrap: anywhere; }
+.category-summary .expense-row__meta { line-height: 1.45; }
+@media (max-width: 600px) {
+  .category-summary { margin-bottom: 0; width: 100%; border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
+  .category-summary ul { padding-bottom: env(safe-area-inset-bottom); }
+}
 
 /* ── Trip summary ── */
 .summary-stack {

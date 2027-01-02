@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import type { Location } from '../core/models';
 import { currentRestaurantIdeas, useTripStore } from '../store/useTripStore';
 import { restaurantPins } from '../core/restaurants';
 import { MapContainer, TileLayer, Popup, Polyline, useMap } from 'react-leaflet';
@@ -55,53 +56,35 @@ async function fetchOSRMRoute(stops: any[], signal?: AbortSignal): Promise<[numb
 
 function FitBounds({ positions }: { positions: [number, number][] }) {
   const map = useMap();
-  const { focusedLocation } = useTripStore();
+  const { focusedLocation, setFocusedLocation } = useTripStore();
   const hasInitialFit = useRef(false);
 
   useEffect(() => {
-    // Permanent fix for the "snap-back" issue:
-    // 1. If we've already done an initial fit, don't do it again automatically
-    // 2. If a specific location is being flown to, absolutely skip fitting
+    // A navigation request takes precedence over fitting the trip. Apply it once
+    // without leaving a zoom callback running if the user immediately goes back.
     if (focusedLocation) {
       hasInitialFit.current = true;
+      map.setView([focusedLocation.lat, focusedLocation.lng], 15, { animate: false });
+      setFocusedLocation(null);
       return;
     }
-    if (hasInitialFit.current) return;
-
-    if (!positions.length) return;
-    if (positions.length === 1) { 
-      map.setView(positions[0], 12); 
-      hasInitialFit.current = true;
-      return; 
-    }
-    
-    map.fitBounds(L.latLngBounds(positions), { 
-      paddingTopLeft: [32, 132],
-      paddingBottomRight: [32, 72],
-      maxZoom: 15,
-      animate: true
-    });
+    if (hasInitialFit.current || !positions.length) return;
     hasInitialFit.current = true;
-  }, [positions, map, focusedLocation]); 
-  return null;
-}
-
-function MapController() {
-  const map = useMap();
-  const { focusedLocation, setFocusedLocation } = useTripStore();
-
-  useEffect(() => {
-    if (focusedLocation) {
-      map.flyTo([focusedLocation.lat, focusedLocation.lng], 15, { animate: true, duration: 1.5 });
-      const t = setTimeout(() => setFocusedLocation(null), 1600);
-      return () => clearTimeout(t);
+    if (positions.length === 1) {
+      map.setView(positions[0], 12, { animate: false });
+    } else {
+      map.fitBounds(L.latLngBounds(positions), {
+        paddingTopLeft: [32, 132],
+        paddingBottomRight: [32, 72],
+        maxZoom: 15,
+        animate: false,
+      });
     }
-  }, [focusedLocation, map, setFocusedLocation]);
-
+  }, [positions, map, focusedLocation, setFocusedLocation]);
   return null;
 }
 
-/** 
+/**
  * Forces Leaflet to recalibrate its size/center when the container dimensions change.
  * Vital for split-screen layouts where the pane width is dynamic.
  */
@@ -153,7 +136,12 @@ function ResizeHandler() {
 }
 
 export default function MapViewScreen() {
-  const { items, activeFilters, hiddenDayFilters, toggleDayFilter, showAllDays, showAllFilters, setFocusedLocation } = useTripStore();
+  const { currentTripId, items, activeFilters, hiddenDayFilters, toggleDayFilter, showAllDays, showAllFilters, setFocusedLocation } = useTripStore();
+  // Keep the temporary search result out of the trip's route and distance calculations.
+  const lookup: { tripId: string; itemId: string; location: Location } | undefined = useLocation().state?.lookup;
+  const matchedItem = lookup && lookup.tripId === currentTripId && hasCoordinates(lookup)
+    ? items.find(item => item.id === lookup.itemId && !hasCoordinates(item) && activeFilters.includes(item.type))
+    : undefined;
   const [legendOpen, setLegendOpen] = useState(false);
   const [fitRequest, setFitRequest] = useState(0);
   const ideas = useTripStore(currentRestaurantIdeas);
@@ -271,6 +259,7 @@ export default function MapViewScreen() {
     const pos: [number, number][] = mappable.map(i => [i.location.latitude!, i.location.longitude!]);
     // Ideas participate in map bounds only. They have no day or route order.
     for (const pin of pins) pos.push([pin.location.latitude!, pin.location.longitude!]);
+    if (matchedItem && lookup) pos.push([lookup.location.latitude!, lookup.location.longitude!]);
     // Add flight landing points to bounds only if the parent flight is visible
     Object.entries(flightLandings).forEach(([id, l]) => {
       if (mappable.some(m => m.id === id)) {
@@ -278,9 +267,12 @@ export default function MapViewScreen() {
       }
     });
     return pos;
-  }, [mappable, flightLandings, pins]);
+  }, [mappable, flightLandings, pins, matchedItem, lookup]);
 
   const center = allPositions[0];
+  const markers: TimelineEntry[] = matchedItem && lookup
+    ? [...mappable, { ...matchedItem, location: lookup.location, _renderDate: matchedItem.startDate }]
+    : mappable;
 
   const byDayMap = useMemo(() => {
     const map = new Map<string, typeof mappable>();
@@ -480,6 +472,7 @@ export default function MapViewScreen() {
           {center && <p className="page-subtitle">
             {mappable.length > 0 && <>{mappable.length} stop{mappable.length !== 1 ? 's' : ''} · {dayKeys.length} day{dayKeys.length !== 1 ? 's' : ''}</>}
             {pins.length > 0 && <>{mappable.length > 0 && ' · '}{pins.length} dining idea{pins.length !== 1 ? 's' : ''}</>}
+            {matchedItem && <>{(mappable.length > 0 || pins.length > 0) && ' · '}Address match</>}
           </p>}
         </div>
         {center && <div className="screen-header__actions">
@@ -524,7 +517,6 @@ export default function MapViewScreen() {
         />
 
         <FitBounds key={fitRequest} positions={allPositions} />
-        <MapController />
         <ResizeHandler />
 
         {dayRoutes.map(route =>
@@ -577,7 +569,7 @@ export default function MapViewScreen() {
           </MapItemMarker>
         ))}
 
-        {mappable.map(item => (
+        {markers.map(item => (
           <MapItemMarker
             key={`${item.id}-${item._isCheckout ? 'out' : 'base'}`}
             position={[item.location.latitude!, item.location.longitude!]}
@@ -587,7 +579,7 @@ export default function MapViewScreen() {
             <Popup className="custom-popup">
               <div className="map-popup">
                 <p className="map-popup__kicker" style={{ color: itemColors[item.type] || 'var(--sys-blue)' }}>
-                  {formatTimelineDayLabel(getDayKey(item._renderDate))}
+                  {item.id === matchedItem?.id ? 'Address match · OpenStreetMap' : formatTimelineDayLabel(getDayKey(item._renderDate))}
                   {item._isCheckout && (item.type === 'hotel' ? ' · Check-out' : ' · Return')}
                 </p>
                 <p className="map-popup__title">

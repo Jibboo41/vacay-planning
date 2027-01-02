@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MobileLayoutContext } from '../src/app/layout';
 import CalendarScreen from '../src/components/CalendarScreen';
+import CalendarPreview from '../src/components/CalendarPreview';
+import type { Location } from '../src/core/models';
 
 vi.mock('../src/components/modals/ManualItemModal', () => ({ default: () => null }));
 vi.mock('../src/store/useTripStore', () => {
@@ -24,6 +26,30 @@ function renderCalendar(mobile: boolean, span: number) {
   return renderToStaticMarkup(createElement(MemoryRouter, null,
     createElement(MobileLayoutContext, { value: mobile }, createElement(CalendarScreen))));
 }
+
+describe('calendar preview map links', () => {
+  function preview(location: Location) {
+    return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(CalendarPreview, {
+      item: { id: '1', title: 'Museum visit', type: 'activity', startDate: '2027-07-03', location },
+      onEdit: vi.fn(), onClose: vi.fn(),
+    })));
+  }
+  const empty = { name: '', address: '', latitude: null, longitude: null };
+
+  it('offers a map action for a place name, a typed address or a saved pin', () => {
+    expect(preview({ ...empty, name: 'Louvre' })).toContain('Show Louvre on map');
+    expect(preview({ ...empty, address: 'Rue de Rivoli' })).toContain('Show Museum visit on map, Rue de Rivoli');
+    expect(preview({ ...empty, latitude: 48.86, longitude: 2.33 })).toContain('View on map');
+  });
+
+  it('keeps edit available without offering a map for an empty or placeholder location', () => {
+    for (const location of [empty, { ...empty, name: 'TBD', address: 'Location TBD' }]) {
+      const page = preview(location);
+      expect(page).not.toContain('cal-preview__map');
+      expect(page).toContain('Edit');
+    }
+  });
+});
 
 describe('calendar day navigation', () => {
   afterEach(() => vi.unstubAllGlobals());

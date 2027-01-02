@@ -483,7 +483,19 @@
 .cal-preview__row { display: flex; align-items: flex-start; gap: 10px; }
 .cal-preview__row + .cal-preview__row { margin-top: 10px; }
 .cal-preview__row svg { flex-shrink: 0; margin-top: 2px; }
-.cal-preview__row:not([class*="booking-status"]) svg { color: var(--sys-label-secondary); }
+.cal-preview__row:not([class*="booking-status"], .cal-preview__map) svg { color: var(--sys-label-secondary); }
+.cal-preview__map {
+  width: 100%;
+  padding-block: 8px;
+  margin-block: -8px;
+  text-align: left;
+  color: var(--accent-on-soft);
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.cal-preview__map > svg:last-child { margin-left: auto; align-self: center; }
+.cal-preview__map:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.cal-preview__details a { color: var(--accent-on-soft); }
 .cal-preview__details > p { margin-top: 14px; color: var(--sys-label-secondary); }
 .cal-preview footer {
   border-top: 1px solid var(--border-subtle);

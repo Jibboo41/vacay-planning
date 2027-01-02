@@ -89,7 +89,7 @@ function Confirmation({ value }: { value: string }) {
 
 export default function TimelineItem({ item, onPress, onGripTouchStart, isCheckout, groupPosition, isExpanded, onToggle }: TimelineItemProps) {
   const navigate = useNavigate();
-  const setFocusedLocation = useTripStore(s => s.setFocusedLocation);
+  const focusMapItem = useTripStore(s => s.focusMapItem);
   const tintedBackgrounds = useTripStore(s => s.tintedBackgrounds);
   const weather = useTripStore(s => s.weather);
 
@@ -141,9 +141,7 @@ export default function TimelineItem({ item, onPress, onGripTouchStart, isChecko
               aria-label={`Show ${place || item.title} on map`}
               onClick={event => {
                 event.stopPropagation();
-                const { hiddenDayFilters, toggleDayFilter } = useTripStore.getState();
-                if (hiddenDayFilters.includes(dateKey)) toggleDayFilter(dateKey);
-                setFocusedLocation({ lat: latitude!, lng: longitude! });
+                focusMapItem(item, isCheckout);
                 navigate('/map');
               }}>
               {locationText}

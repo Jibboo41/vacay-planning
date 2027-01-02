@@ -4,7 +4,7 @@ import { fetchWeather } from '../data/weatherApi';
 import { db, auth } from '../core/firebase';
 import { listTodoCategories, normalizeTodoCategory } from '../core/todoCategories';
 import { applyAppearance, readAppearance, type Appearance } from '../core/appearance';
-import { isDayKey, MAX_DAY_DESCRIPTION_LENGTH } from '../core/timelineDetails';
+import { hasCoordinates, isDayKey, MAX_DAY_DESCRIPTION_LENGTH, timelineDayKey } from '../core/timelineDetails';
 import { rescheduleBooking, supportsActivityBooking } from '../core/activityBooking';
 import { 
   collection, 
@@ -82,6 +82,7 @@ interface TripStore {
   openAddMenu: (anchor?: AddMenuAnchor) => void;
   closeAddMenu: () => void;
   setFocusedLocation: (loc: { lat: number, lng: number } | null) => void;
+  focusMapItem: (item: ItineraryItem | RestaurantIdea, checkout?: boolean) => void;
   setTheme: (theme: string) => void;
   setAppearance: (appearance: Appearance) => void;
   saveDayDescription: (tripId: string, dateKey: string, description: string) => Promise<void>;
@@ -233,6 +234,17 @@ export const useTripStore = create<TripStore>((set, get) => ({
   openAddMenu: (anchor) => set({ isAddMenuOpen: true, addMenuAnchor: anchor ?? null }),
   closeAddMenu: () => set({ isAddMenuOpen: false, addMenuAnchor: null }),
   setFocusedLocation: (focusedLocation) => set({ focusedLocation }),
+  focusMapItem: (item, checkout = false) => {
+    if (!hasCoordinates(item)) return;
+    const date = checkout && item.endDate ? item.endDate : item.startDate;
+    const day = date && timelineDayKey(date);
+    set(({ activeFilters, hiddenDayFilters }) => ({
+      focusedLocation: { lat: item.location.latitude!, lng: item.location.longitude! },
+      activeFilters: activeFilters.includes(item.type) ? activeFilters : [...activeFilters, item.type],
+      hiddenDayFilters: day && hiddenDayFilters.includes(day)
+        ? hiddenDayFilters.filter(key => key !== day) : hiddenDayFilters,
+    }));
+  },
   toggleFilter: (type: string) => set((state) => ({
     activeFilters: state.activeFilters.includes(type)
       ? state.activeFilters.filter(t => t !== type)

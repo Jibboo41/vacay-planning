@@ -15,6 +15,7 @@
 - On mobile, **Calendar** sits beside **Timeline** and **Map** sits beside **Add**. Open **More** to find **Costs**. You can also open **Calendar** from the timeline header or desktop sidebar.
 - On mobile, swipe sideways in **Day** to change the date, then scroll vertically through the hours. In **2 days**, scroll freely between dates. Desktop offers **Day**, **3 days**, and **Week**. Select a date to use it for new items. When you return to Calendar in the same browser tab, each trip remembers its view, selected date, and scroll position.
 - Hover over an event or focus it with the keyboard to see its details. Click or tap for the full preview and choose **Edit** to open the form.
+- Select the address in a calendar preview to center the trip map on the event. For a place without a saved pin, the app looks up the address and shows a temporary match. Use **Edit** to save a specific location.
 - Choose **Add overview** under a date or click its existing text to edit the plan shared with the timeline. Clear the text and choose **Remove overview** to delete it.
 - In **Edit details**, choose **Add end time** to focus the time field with a suggestion 2½ hours after the start. The date rolls forward at midnight unless you already set a later end date. Without a start time, the end time stays blank.
 - Click an empty time slot to start a new item or drag across the grid to set both start and end times. Selections snap to 15 minutes and can cross dates. On touchscreens, tap for a start time or hold briefly before dragging. With a keyboard, tab to a day, choose a time with ↑ or ↓ and press Enter. Press Escape while dragging to cancel. Choose **Add item** to save to the calendar and timeline.
@@ -60,10 +61,10 @@
 - **No-Deadline Interface**: Streamlined purely for inventory tracking, removing the clutter of due dates for packing tasks.
 
 ### 🔹 Financial Management
-- **Unified Category System**: Car Rental, Flights, Gas, Dining, Lodging, Souvenirs, and Other.
+- Costs are grouped into Car Rental, Flights, Transit, Gas, Dining, Lodging, Souvenirs, and Other.
 - **Settlement Engine**: `paidAmount` field on itinerary items and manual expenses with over-budget detection (highlighted in red).
 - **Deep Linking**: Clickable expense rows trigger itinerary editing directly from the Costs screen.
-- **Category Summary Table**: A live breakdown of costs (Total, Paid, Remaining) per category for granular budget tracking.
+- In **Costs → Category Breakdown**, select a row to review the total, payments, outstanding balance and all included items. Select an item to edit its itinerary entry or manual expense.
 - **Global Orchestration**: Centralized modal management for consistent, cross-screen editing.
 
 ### 🔹 Climatic Intelligence

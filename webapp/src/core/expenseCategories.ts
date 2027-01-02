@@ -21,3 +21,39 @@ export function normalizeExpenseCategory(category: string): Expense['category'] 
   if (category === 'transport' || category === 'transit') return 'Transit';
   return 'Other';
 }
+
+export function tripExpenses(items: ItineraryItem[], expenses: Expense[]): Expense[] {
+  const manual = expenses.map(expense => ({
+    ...expense,
+    category: normalizeExpenseCategory(expense.category),
+    paidAmount: expense.paidAmount ?? 0,
+  }));
+  const itinerary = items.filter(item => (item.cost ?? 0) > 0).map(item => {
+    const amount = item.cost ?? 0;
+    const paidAmount = item.paidAmount ?? 0;
+    return {
+      id: `itinerary-${item.id}`,
+      linkedItemId: item.id,
+      title: item.title,
+      amount, paidAmount, paid: paidAmount >= amount,
+      category: itineraryExpenseCategory(item.type),
+      date: item.startDate.split('T')[0],
+    };
+  });
+  return [...manual, ...itinerary].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+}
+
+export function expenseTotals(expenses: Expense[]) {
+  const total = expenses.reduce((sum, expense) => sum + expense.amount, 0);
+  const paid = expenses.reduce((sum, expense) => sum + expense.paidAmount, 0);
+  return { total, paid, remaining: total - paid };
+}
+
+export function categoryBreakdown(expenses: Expense[]) {
+  return EXPENSE_CATEGORIES.map(category => {
+    const entries = expenses.filter(expense => expense.category === category);
+    return { category, entries, ...expenseTotals(entries) };
+  }).filter(group => group.total > 0);
+}
+
+export type ExpenseGroup = ReturnType<typeof categoryBreakdown>[number];

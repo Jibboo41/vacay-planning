@@ -27,6 +27,7 @@ interface Editor { place: Restaurant; isNew?: boolean; reserve?: boolean }
 export default function RestaurantsScreen({ tripId }: { tripId: string }) {
   const items = useTripStore(state => state.items);
   const ideas = useTripStore(currentRestaurantIdeas);
+  const focusMapItem = useTripStore(state => state.focusMapItem);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const groups = restaurantGroups(items, ideas);
@@ -47,13 +48,7 @@ export default function RestaurantsScreen({ tripId }: { tripId: string }) {
   }
 
   function showMap(place: Restaurant) {
-    const state = useTripStore.getState();
-    if (!state.activeFilters.includes('food')) state.toggleFilter('food');
-    if (place.startDate) {
-      const day = timelineDayKey(place.startDate);
-      if (state.hiddenDayFilters.includes(day)) state.toggleDayFilter(day);
-    }
-    state.setFocusedLocation({ lat: place.location.latitude!, lng: place.location.longitude! });
+    focusMapItem(place);
     navigate('/map');
   }
 

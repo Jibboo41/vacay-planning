@@ -4,18 +4,7 @@ import { MapContainer, Marker, TileLayer, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import type { Location } from '../core/models';
 import { hasCoordinates } from '../core/timelineDetails';
-
-interface SearchResult { display_name: string; lat: string; lon: string }
-
-async function findPlaces(query: string, signal: AbortSignal): Promise<Location[]> {
-  const params = new URLSearchParams({ q: query, format: 'json', limit: '5' });
-  const response = await fetch('https://nominatim.openstreetmap.org/search?' + params, { signal });
-  if (!response.ok) throw new Error('Search failed');
-  const results: SearchResult[] = await response.json();
-  return results.map(result => ({
-    name: '', address: result.display_name, latitude: Number(result.lat), longitude: Number(result.lon),
-  })).filter(place => place.address && hasCoordinates({ location: place }));
-}
+import { findPlaces } from '../data/places';
 
 const marker = L.divIcon({ className: 'restaurant-pin', iconSize: [20, 20] });
 
